@@ -1,6 +1,6 @@
 import { html, useState, useRef } from '../preact.js';
 import { S, saveProfile, saveSettings, saveMeta, importData, eraseAll, toast } from '../store.js';
-import { computeTargets, latestTrendKg, formulaTdee, paceOf, lifts } from '../goals.js';
+import { computeTargets, latestTrendKg, formulaTdee, paceOf, lifts, notePhaseChange, recordTargetChange } from '../goals.js';
 import { currentProvider, hasAiKey, modelLabel, aiName } from '../ai.js';
 import { copySummary } from './ai.js';
 import { appearanceLabel } from './appearance.js';
@@ -8,7 +8,7 @@ import { exportBackup, backupLabel, backupOverdue } from './backup.js';
 import { previewCelebration } from './celebrate.js';
 import { isStandalone, showInstallAgain } from './install.js';
 import { verifyUsdaKey, hasUsdaKey } from '../sources.js';
-import { Sheet, Seg, Field, NumField, Note, once } from './common.js';
+import { Sheet, Seg, Field, NumField, Note, once, useDirty } from './common.js';
 import { applyUpright } from '../upright.js';
 import { LIMIT_OPTIONS } from './drinks.js';
 import { Icon } from './icons.js';
@@ -188,7 +188,7 @@ export function DataSheet() {
       if (!confirm(`Replace everything on this device with the backup from ${String(data.exportedAt || '').slice(0, 10) || 'this file'}?`)) return;
       await importData(data);
       toast('Backup restored');
-      closeSheet();
+      closeSheet({ saved: true });
     } catch (err) {
       toast(err.message || 'Couldn’t read that file');
     }
@@ -213,11 +213,13 @@ export function DataSheet() {
   <//>`;
 }
 
-export function ProfileSheet() {
+export function ProfileSheet({ sheetKey }) {
   const p = S.profile;
   const units = S.settings.units;
   const kg = latestTrendKg();
   const [d, setD] = useState(draftFromProfile(p, units, kg));
+  const [start] = useState(d);
+  useDirty(sheetKey, d !== start);
   async function save() {
     const err = validate(d, {});
     if (err) return toast(err);
@@ -234,10 +236,12 @@ export function ProfileSheet() {
     // Until the adaptive estimate kicks in, a profile change also changes the formula burn.
     if (next.tdeeSource !== 'adaptive') next.tdee = Math.round(formulaTdee(next, kg) / 10) * 10;
     if (!next.manualTargets) next.targets = computeTargets(next, next.tdee, kg);
-    await saveProfile(next);
+    const marked = notePhaseChange(p, next);
+    await recordTargetChange(p.targets, marked.targets, 'profile');
+    await saveProfile(marked);
     if (d.units !== units) await saveSettings({ units: d.units });
     toast('Profile updated');
-    closeSheet();
+    closeSheet({ saved: true });
   }
   return html`<${Sheet} title="Goal & profile" footer=${html`<button class="btn primary grow" onClick=${() => once(save)}>Save</button>`}>
     <${AboutYou} d=${d} set=${setD} />
@@ -245,26 +249,31 @@ export function ProfileSheet() {
   <//>`;
 }
 
-export function TargetsSheet() {
+export function TargetsSheet({ sheetKey }) {
   const p = S.profile;
   const [t, setT] = useState({
     kcal: String(p.targets.kcal), protein: String(p.targets.protein), carbs: String(p.targets.carbs), fat: String(p.targets.fat),
   });
   const set = k => v => setT(x => ({ ...x, [k]: v }));
+  const [start] = useState(t);
+  useDirty(sheetKey, t !== start);
   const macroKcal = 4 * (num(t.protein) || 0) + 4 * (num(t.carbs) || 0) + 9 * (num(t.fat) || 0);
 
   async function save() {
     const v = { kcal: num(t.kcal), protein: num(t.protein), carbs: num(t.carbs), fat: num(t.fat) };
     if (Object.values(v).some(x => !(x >= 0)) || v.kcal < 800) return toast('Check the numbers');
-    await saveProfile({ ...p, manualTargets: true, targets: { ...v, floored: false, maintenance: false } });
+    const targets = { ...v, floored: false, maintenance: false };
+    await recordTargetChange(p.targets, targets, 'manual');
+    await saveProfile({ ...p, manualTargets: true, targets });
     toast('Targets saved');
-    closeSheet();
+    closeSheet({ saved: true });
   }
   async function reset() {
     const targets = computeTargets(p, p.tdee, latestTrendKg());
+    await recordTargetChange(p.targets, targets, 'recommended');
     await saveProfile({ ...p, manualTargets: false, targets });
     toast('Back to recommended targets');
-    closeSheet();
+    closeSheet({ saved: true });
   }
   // Keep carbs filling the remaining calories when calories/protein/fat change.
   function fillCarbs() {

@@ -5,6 +5,7 @@
 // Every service gets the same instructions and the same answer format, and every answer goes through the
 // same checks below, so the app behaves the same whichever one you use.
 import { S } from './store.js';
+import { db } from './db.js';
 import { fail, parseJson } from './ai/http.js';
 import { claudeAdapter } from './ai/claude.js';
 import { responsesAdapter } from './ai/responses.js';
@@ -297,7 +298,7 @@ function sourceList(cited = [], listed = []) {
 }
 
 // ---------- features ----------
-export async function estimatePhoto({ base64, mediaType = 'image/jpeg', notes }) {
+async function estimatePhotoNow({ base64, mediaType = 'image/jpeg', notes }) {
   const r = await structured({
     system: PHOTO_SYSTEM, schema: MEAL_SCHEMA, schemaName: 'meal_estimate', effort: 'medium',
     content: [{ image: { base64, mediaType } }, { text: notes?.trim() ? `My notes about this meal: ${notes.trim()}` : 'Estimate this meal.' }],
@@ -305,12 +306,12 @@ export async function estimatePhoto({ base64, mediaType = 'image/jpeg', notes })
   return meal(r.data, aiName());
 }
 
-export async function estimateText(text) {
+async function estimateTextNow(text) {
   const r = await structured({ system: TEXT_SYSTEM, schema: MEAL_SCHEMA, schemaName: 'meal_estimate', effort: 'low', content: [{ text: text.trim() }] });
   return meal(r.data, aiName());
 }
 
-export async function lookupRestaurant({ restaurant, order }) {
+async function lookupRestaurantNow({ restaurant, order }) {
   const r = await structured({
     system: RESTAURANT_SYSTEM, schema: RESTAURANT_SCHEMA, schemaName: 'restaurant_nutrition', effort: 'medium', search: true,
     content: [{ text: `Restaurant: ${restaurant.trim()}\nMy order: ${order.trim()}` }],
@@ -328,7 +329,7 @@ export async function lookupRestaurant({ restaurant, order }) {
 }
 
 // items: [{ name, portion, grams, kcal, protein_g, carbs_g, fat_g }]
-export async function reviseMeal({ dish, items, change, place }) {
+async function reviseMealNow({ dish, items, change, place }) {
   // Items logged before 3.0 only knew their calories: their macros go as null for the AI to fill in.
   const m = (i, v) => (i.approx ? null : +v.toFixed(1));
   const current = items.map(i => ({ name: i.name, portion: i.portion || '', grams: Math.round(i.grams || 0),
@@ -340,7 +341,7 @@ export async function reviseMeal({ dish, items, change, place }) {
   return meal(r.data, aiName());
 }
 
-export async function readLabel({ base64, mediaType = 'image/jpeg' }) {
+async function readLabelNow({ base64, mediaType = 'image/jpeg' }) {
   const r = await structured({
     system: LABEL_SYSTEM, schema: LABEL_SCHEMA, schemaName: 'nutrition_label', effort: 'low',
     content: [{ image: { base64, mediaType } }, { text: 'Read this nutrition label.' }],
@@ -368,3 +369,62 @@ export async function askCoach(messages, dataSummary) {
   });
   return { text: r.text };
 }
+
+// ---------- never pay twice ----------
+// The same request (same service, model and input) within a week returns the saved answer instead of a new,
+// billed one. Requests still running are shared, so reopening a closed sheet picks the same one back up.
+export const aiCache = { enabled: true };
+const CACHE_FORMAT = 2; // bump when prompts or answer formats change
+const CACHE_KEY = 'aiCache';
+const CACHE_MS = 7 * 864e5;
+const CACHE_MAX = 30;
+const inflight = new Map();
+let mem = null;
+
+export function clearAiCache() {
+  mem = null;
+  inflight.clear();
+}
+
+async function loadCache() {
+  if (!mem) {
+    try { mem = (await db.get('kv', CACHE_KEY)) || {}; } catch { mem = {}; }
+  }
+  return mem;
+}
+
+async function hashOf(parts) {
+  const bytes = new TextEncoder().encode(parts.join('\u0000'));
+  try {
+    const h = await crypto.subtle.digest('SHA-256', bytes);
+    return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    let x = 0;
+    for (const b of bytes) x = (x * 31 + b) >>> 0;
+    return 'h' + x + ':' + bytes.length;
+  }
+}
+
+async function cached(kind, parts, run) {
+  if (!aiCache.enabled) return run();
+  const p = currentProvider();
+  const key = await hashOf([kind, CACHE_FORMAT, p?.id || '', p ? modelFor(p) : '', ...parts]);
+  const cache = await loadCache();
+  const hit = cache[key];
+  if (hit && Date.now() - hit.t < CACHE_MS) return { ...hit.v, fromCache: true };
+  if (inflight.has(key)) return inflight.get(key);
+  const job = run().then(async v => {
+    cache[key] = { t: Date.now(), v };
+    for (const k of Object.keys(cache).sort((a, b) => cache[b].t - cache[a].t).slice(CACHE_MAX)) delete cache[k];
+    try { await db.put('kv', cache, CACHE_KEY); } catch {}
+    return v;
+  }).finally(() => inflight.delete(key));
+  inflight.set(key, job);
+  return job;
+}
+
+export const estimatePhoto = a => cached('photo', [a.base64, a.notes?.trim() || ''], () => estimatePhotoNow(a));
+export const estimateText = text => cached('text', [text.trim()], () => estimateTextNow(text));
+export const lookupRestaurant = a => cached('restaurant', [a.restaurant.trim().toLowerCase(), a.order.trim().toLowerCase()], () => lookupRestaurantNow(a));
+export const reviseMeal = a => cached('revise', [a.dish, JSON.stringify(a.items.map(i => [i.name, Math.round(i.kcal)])), a.change.trim(), a.place || ''], () => reviseMealNow(a));
+export const readLabel = a => cached('label', [a.base64], () => readLabelNow(a));

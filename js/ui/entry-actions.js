@@ -12,12 +12,13 @@ export function EntryActions({ entry }) {
   const today = todayKey();
   async function duplicate() {
     const [made] = await addEntries([copyOf(entry)]);
-    closeSheet();
+    closeSheet({ saved: true });
     toast(`Duplicated in ${mealLabel(entry.meal)}`, { label: 'Undo', fn: () => deleteEntry(made.id) });
   }
   async function copyToToday() {
-    const [made] = await addEntries([{ ...copyOf(entry), date: today }]);
-    closeSheet();
+    const { at, atSrc, ...rest } = copyOf(entry);
+    const [made] = await addEntries([{ ...rest, date: today }]);
+    closeSheet({ saved: true });
     toast(`Copied to today · ${mealLabel(entry.meal)}`, { label: 'Undo', fn: () => deleteEntry(made.id) });
   }
   return html`<div class="entry-actions">

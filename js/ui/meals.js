@@ -40,11 +40,12 @@ export function SaveMealSheet({ date, meal }) {
   async function save() {
     if (!name.trim()) return toast('Give the meal a name');
     await saveMealTemplate(name.trim(), items);
-    toast('Saved — find it under Search → Saved meals');
-    closeSheet();
+    toast('Meal saved · find it in Log food and Foods → Saved meals');
+    closeSheet({ saved: true });
   }
   return html`<${Sheet} title="Save as a meal" footer=${html`<button class="btn primary grow" onClick=${() => once(save)}>Save meal</button>`}>
-    <${Field} label="Name"><input class="input" value=${name} onInput=${e => setName(e.currentTarget.value)} /><//>
+    <${Field} label="Name"><input class="input" value=${name} onInput=${e => setName(e.currentTarget.value)}
+      onFocus=${e => { if (name.startsWith('My usual ')) e.currentTarget.select(); }} /><//>
     <${ItemList} items=${items} />
     <p class="muted small">Next time, add all of this in one tap, scaled up or down if you like.</p>
   <//>`;
@@ -70,7 +71,7 @@ export function MealTemplateSheet({ id, meal: m0, date: d0 }) {
     if (!confirm(`Delete the saved meal “${m.name}”? Logged days aren’t affected.`)) return;
     await deleteMealTemplate(m.id);
     toast('Saved meal deleted');
-    closeSheet();
+    closeSheet({ saved: true });
   }
 
   return html`<${Sheet} title="Saved meal" footer=${html`

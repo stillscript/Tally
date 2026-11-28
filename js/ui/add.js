@@ -66,7 +66,9 @@ export function AddSheet({ meal: m0, date: d0 }) {
   const [res, setRes] = useState({});
   const [errs, setErrs] = useState({});
 
-  const [added, setAdded] = useState([]); // entries quick-added while this sheet is open
+  // The Plate: everything logged while this sheet is open, from + or from a food's page. Undone items drop off.
+  useState(() => { S.ui.plate = []; });
+  const added = (S.ui.plate || []).map(id => S.entries.find(e => e.id === id)).filter(Boolean);
   // Ranked once per meal choice, so rows never jump around while you tap +.
   const recents = useMemo(() => rankForMeal(recentFoods(40), meal), [meal]);
   const local = useMemo(() => searchLocal(q), [q, S.foodsVersion, S.meals]);
@@ -100,15 +102,15 @@ export function AddSheet({ meal: m0, date: d0 }) {
       qty: p.a.qty, unit: p.u.key, unitLabel: p.u.label, amount: p.text, grams: p.a.qty * p.u.g, n: p.n,
     });
     S.ui.date = date;
-    setAdded(list => [...list, made]);
+    S.ui.plate = [...(S.ui.plate || []), made.id];
     // Clear the search so the next food can be typed straight away.
     if (q.trim()) { setQ(''); setSubmitted(''); setRes({}); }
-    toast(`Added to ${mealLabel(meal)} · ${fmtInt(p.n.kcal)} kcal`, { label: 'Undo', fn: () => { deleteEntry(made.id); setAdded(list => list.filter(e => e.id !== made.id)); } });
+    toast(`Added to ${mealLabel(meal)} · ${fmtInt(p.n.kcal)} kcal`, { label: 'Undo', fn: () => deleteEntry(made.id) });
   }
   const addedIds = new Set(added.map(e => e.foodId));
   const addedKcal = added.reduce((s, e) => s + e.n.kcal, 0);
 
-  const open = food => openSheet('food', { food, meal, date });
+  const open = food => openSheet('food', { food, meal, date, fromLog: true });
   const openMeal = m => openSheet('meal-template', { id: m.id, meal, date });
   const showingResults = submitted && q.trim() === submitted;
   const anyLocal = local.common.length + local.meals.length + local.yours.length > 0;
@@ -119,7 +121,7 @@ export function AddSheet({ meal: m0, date: d0 }) {
     return html`<section class="group">
       <h3 class="group-title">${title}${note && html`<span class="muted"> · ${note}</span>`}</h3>
       ${v === 'loading' ? html`<div class="row-skel"></div><div class="row-skel"></div>`
-        : v.length ? v.map(f => html`<${FoodRow} key=${f.id} food=${f} onOpen=${() => open(f)} />`)
+        : v.length ? v.map(f => html`<${FoodRow} key=${f.id} food=${f} onOpen=${() => open(f)} onQuick=${() => quickAdd(f)} added=${addedIds.has(f.id)} />`)
         : html`<p class="muted small">${errs[key] === 'rate' ? 'Hourly limit reached for this source. Add your free USDA key in Settings to lift it.'
             : errs[key] ? 'Couldn’t reach this source right now.' : 'No matches.'}</p>`}
     </section>`;
@@ -133,13 +135,16 @@ export function AddSheet({ meal: m0, date: d0 }) {
     ${local.yours.length > 0 && html`<section class="group"><h3 class="group-title">Your foods</h3>
       ${local.yours.map(f => html`<${FoodRow} key=${f.id} food=${f} onOpen=${() => open(f)} onQuick=${() => quickAdd(f)} added=${addedIds.has(f.id)} />`)}</section>`}`;
 
-  // Adding several foods in a row: a running total and a Done button.
-  const footer = added.length > 0 && html`<button class="btn primary grow" onClick=${closeAllSheets}>Done <span class="btn-sub">${added.length} added · ${fmtInt(addedKcal)} kcal</span></button>`;
+  // The Plate: what you've added so far, with a running total. Only Done closes the sheet.
+  const footer = added.length > 0 && html`<div class="plate">
+      <div class="plate-tiles" aria-hidden="true">${added.slice(-5).map(e => html`<${FoodTile} food=${e} />`)}</div>
+      <button class="btn primary grow" onClick=${() => closeAllSheets()}>Done <span class="btn-sub num">${added.length} added · ${fmtInt(addedKcal)} kcal</span></button>
+    </div>`;
 
-  return html`<${Sheet} title=${prettyDate(date) === 'Today' ? 'Add food' : `Add food · ${prettyDate(date)}`} full className="add-sheet" footer=${footer}>
+  return html`<${Sheet} title=${`Log · ${mealLabel(meal)}${prettyDate(date) === 'Today' ? '' : ` · ${prettyDate(date)}`}`} full className="add-sheet" footer=${footer}>
     <form class="searchbar" onSubmit=${search} role="search">
       <${Icon} n="search" size=${20} />
-      <input type="search" placeholder="Search foods, brands, saved meals" value=${q} enterkeyhint="search"
+      <input type="search" placeholder="Search foods, brands, meals" value=${q} enterkeyhint="search"
         onInput=${e => setQ(e.currentTarget.value)} aria-label="Search foods" />
       <button type="button" class="icon-btn mic-inline" onClick=${() => openSheet('voice', { meal, date })} aria-label="Say what you ate">
         <${Icon} n="mic" size=${20} /></button>
@@ -147,10 +152,11 @@ export function AddSheet({ meal: m0, date: d0 }) {
 
     <div class="quick-actions">
       <button class="qa" onClick=${() => replaceSheet('scanner', { meal, date })}><${Icon} n="scan" /><span>Scan</span></button>
+      <button class="qa" onClick=${() => openSheet('voice', { meal, date })}><${Icon} n="mic" /><span>Voice</span></button>
       <button class="qa" onClick=${() => openAi('photo', { meal, date })}><${Icon} n="camera" /><span>Photo</span></button>
       <button class="qa" onClick=${() => openAi('restaurant', { meal, date })}><${Icon} n="store" /><span>Dine out</span></button>
       <button class="qa" onClick=${() => openSheet('quick', { meal, date })}><${Icon} n="bolt" /><span>Quick add</span></button>
-      <button class="qa" onClick=${() => openSheet('label', { meal, date, then: 'food' })}><${Icon} n="edit" /><span>Create</span></button>
+      <button class="qa" onClick=${() => openSheet('label', { meal, date, then: 'food' })}><${Icon} n="label" /><span>Create</span></button>
     </div>
 
     <div class="meal-pick"><span class="field-label">Adding to</span><${MealPicker} value=${meal} onChange=${setMeal} /></div>
@@ -161,7 +167,7 @@ export function AddSheet({ meal: m0, date: d0 }) {
       ${group('branded', 'Brands', 'USDA manufacturer data')}
       ${group('packaged', 'Products', 'Open Food Facts')}
       ${!hasUsdaKey() && html`<${Note} tone="info">Searching on USDA’s shared demo key (about 10 lookups an hour).
-        <button class="link" onClick=${() => goTo('settings')}>Add your free key</button> for reliable results.<//>`}
+        <button class="link" onClick=${() => goTo('settings', 'food-data')}>Add your free key</button> for reliable results.<//>`}
     ` : q.trim() ? html`
       ${localGroups}
       <button class="row search-go" onClick=${search}><${Icon} n="search" size=${18} />

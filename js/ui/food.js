@@ -10,6 +10,7 @@ import { openSheet, replaceSheet, closeSheet, closeAllSheets } from './nav.js';
 import { EntryActions } from './entry-actions.js';
 import { hasAiKey, aiName } from '../ai.js';
 import { SourceLinks } from './ai.js';
+import { TimeChip } from './timing.js';
 import { drinkNote, withCaffeine } from '../drinks.js';
 import { fmtInt, fmtG, mealLabel, mealForTime, num, prettyDate, round } from '../util.js';
 
@@ -38,7 +39,7 @@ function convertQty(grams, u) {
   return Math.round(v * 10) / 10;
 }
 
-export function FoodSheet({ food: given, barcode, format, entry, meal: givenMeal, date: givenDate, fromScan }) {
+export function FoodSheet({ food: given, barcode, format, entry, meal: givenMeal, date: givenDate, fromScan, fromLog }) {
   const initialFood = given || (entry ? S.foods.get(entry.foodId) || foodFromEntry(entry) : null);
   const [baseFood, setFood] = useState(initialFood);
   // If the food was corrected from its label while this sheet was open, show the corrected version.
@@ -104,22 +105,27 @@ export function FoodSheet({ food: given, barcode, format, entry, meal: givenMeal
       qty, unit: unit.key, unitLabel: unit.label, amount: amountText(qty, unit), grams, n,
     };
     if (entry) {
-      await updateEntry({ ...entry, ...payload });
+      await updateEntry({ ...(S.entries.find(x => x.id === entry.id) || entry), ...payload });
       toast('Saved');
-      closeSheet();
+      closeSheet({ saved: true });
       return;
     }
     const made = await addEntry(payload);
     S.ui.date = date;
-    S.ui.tab = 'today';
     toast(`Added to ${mealLabel(meal)} · ${fmtInt(n.kcal)} kcal`, { label: 'Undo', fn: () => deleteEntry(made.id) });
-    if (scanNext) replaceSheet('scanner', { meal, date });
-    else closeAllSheets();
+    if (scanNext) return replaceSheet('scanner', { meal, date });
+    // From the Log sheet: back to it, with this food on the Plate. Otherwise done, back to Today.
+    if (fromLog) {
+      S.ui.plate = [...(S.ui.plate || []), made.id];
+      return closeSheet({ saved: true });
+    }
+    S.ui.tab = 'today';
+    closeAllSheets();
   }
 
   async function remove() {
     const e = await deleteEntry(entry.id);
-    closeSheet();
+    closeSheet({ saved: true });
     toast('Removed', { label: 'Undo', fn: () => restoreEntry(e) });
   }
 
@@ -171,7 +177,7 @@ export function FoodSheet({ food: given, barcode, format, entry, meal: givenMeal
       ${entry ? 'Save changes' : `Add to ${mealLabel(meal)}`} <span class="btn-sub">${fmtInt(n.kcal)} kcal</span>
     </button>`;
 
-  return html`<${Sheet} title=${entry ? 'Edit entry' : prettyDate(date) === 'Today' ? 'Add food' : `Add food · ${prettyDate(date)}`} footer=${footer}
+  return html`<${Sheet} title=${entry ? 'Edit entry' : 'Food details'} footer=${footer}
     headerRight=${html`<button class="icon-btn" aria-label="Correct nutrition from label"
       onClick=${() => openSheet('label', { food, barcode: food.barcode, meal, date, then: 'back' })}><${Icon} n="edit" /></button>`}>
 
@@ -231,7 +237,7 @@ export function FoodSheet({ food: given, barcode, format, entry, meal: givenMeal
     ${ins && html`<div class=${'insight ' + ins.tone}>
       <${Icon} n=${ins.tone === 'good' ? 'spark' : ins.tone === 'warn' ? 'alert' : 'info'} size=${18} />
       <div><p>${ins.text}</p>
-        <button class="link" onClick=${() => { muteFood(food.id); setHidden(true); setAlts(null); }}>Don’t flag this food</button></div>
+        <button class="link" onClick=${() => { muteFood(food.id); setHidden(true); setAlts(null); }}>${ins.tone === 'good' ? 'Hide tips for this food' : 'Don’t flag this food'}</button></div>
     </div>`}
 
     ${alts?.length > 0 && !hidden && html`<div class="alts">
@@ -260,6 +266,7 @@ export function FoodSheet({ food: given, barcode, format, entry, meal: givenMeal
     </details>
 
     <div class="meal-pick"><span class="field-label">Meal</span><${MealPicker} value=${meal} onChange=${setMeal} /></div>
+    ${entry && html`<div class="entry-time"><span class="field-label">Eaten at</span><${TimeChip} entry=${S.entries.find(x => x.id === entry.id) || entry} /></div>`}
     ${entry && html`<${EntryActions} entry=${entry} />`}
   <//>`;
 }

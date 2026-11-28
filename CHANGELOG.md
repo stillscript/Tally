@@ -2,6 +2,25 @@
 
 Newest first. The same log is in the app under Settings → What’s new.
 
+## 4.0 — 2026-11-28
+
+- A new look: a floating glass tab bar, new icons, rounded numbers that roll when they change, a calorie ring that draws itself (and laps into "over"), and food tiles tinted by food group.
+- Today is easier to move around: tap any day in the week strip, and log from the bar right under your ring (search, voice or photo).
+- The Plate: everything you add in one go collects at the bottom with a running total, whether you tap + or open a food. Done closes it.
+- A new Foods tab for your recent foods, saved meals and the foods you created. Hide, edit or delete them; past days never change.
+- Never lose your work: a stray swipe no longer closes anything on iPhone. If a sheet with unsaved work closes, Reopen brings it back exactly as it was, AI results wait in a Resume pill, and the same AI request within a week is reused for free.
+- When you eat: every food now has an eaten-at time (set automatically, tap to change). Progress shows your eating window, calories by time of day, typical meal times, and how your evenings relate to your totals.
+- A smarter weekly check-in: mark days complete, partial or fasted so forgotten meals can’t skew your targets. The burn estimate ignores odd weigh-ins and first-week water loss, shows how it was worked out, and can be run early.
+- Plateaus are spotted honestly: a flat trend gets options (a small trim, a maintenance break, or a careful logging week) instead of a hopeful goal date. Calories ease off as you near your goal.
+- New Progress charts: weight, calories and protein over 7, 30 or 90 days. Press and hold to read any day.
+- Insights that change: more than 50 kinds of cards about protein, calories, weight, timing, foods and habits, rotated so they stay fresh.
+- One gentle in-app nudge at a time (check-in ready, finish yesterday, weigh-in, backup), easy to dismiss.
+- A new first-run setup: one question per screen with a live goal-date preview and a plan reveal. Your answers are kept if the app reloads.
+
+## 3.2.1 — 2026-11-28
+
+- Removed the “set higher because you lift” line under Protein on Today. The explanation is still in Settings → Daily targets.
+
 ## 3.2 — 2026-11-27
 
 - Food icons: every food now has a small picture, matched from its name, on Today, in search and on the food screen.

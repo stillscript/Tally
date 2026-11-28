@@ -4,7 +4,7 @@ import { normalizeBarcode } from '../barcode.js';
 import { assessQuality } from '../sources.js';
 import { hasAiKey, aiName, readLabel } from '../ai.js';
 import { prepareImage } from './ai.js';
-import { Sheet, NumField, Field, Seg, Note, once } from './common.js';
+import { Sheet, NumField, Field, Seg, Note, once, useDirty } from './common.js';
 import { Icon } from './icons.js';
 import { closeSheet, replaceSheet } from './nav.js';
 import { num, round, uid, fmtInt } from '../util.js';
@@ -13,7 +13,7 @@ const r1 = v => (v == null ? '' : String(round(v, 1)));
 
 // Type values straight from the Nutrition Facts panel (per serving), or snap it and let the AI fill them in.
 // Saved foods are marked "checked by you" and win over database data for that barcode.
-export function LabelSheet({ food, barcode, meal, date, then = 'back', fromScan, photo }) {
+export function LabelSheet({ food, barcode, meal, date, then = 'back', fromScan, photo, sheetKey }) {
   const s0 = food?.servings?.[0];
   const size0 = s0?.g || 100;
   const per = k => (food?.per100?.[k] != null ? (food.per100[k] * size0) / 100 : null);
@@ -32,6 +32,8 @@ export function LabelSheet({ food, barcode, meal, date, then = 'back', fromScan,
   const [reading, setReading] = useState(false);
   const [readBy, setReadBy] = useState('');
   const cam = useRef(null);
+  const [start] = useState(f);
+  useDirty(sheetKey, readBy || reading ? 'keep' : f !== start);
 
   async function readPhoto(file) {
     setReading(true);
@@ -103,7 +105,7 @@ export function LabelSheet({ food, barcode, meal, date, then = 'back', fromScan,
     });
     toast(saved.barcode ? 'Saved. This barcode will use your numbers from now on' : 'Saved to your foods');
     if (then === 'food') replaceSheet('food', { food: saved, meal, date, fromScan });
-    else closeSheet();
+    else closeSheet({ saved: true });
   }
 
   return html`<${Sheet} title=${food ? 'Correct from label' : 'Enter from label'}

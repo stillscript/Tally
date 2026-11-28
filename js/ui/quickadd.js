@@ -1,13 +1,13 @@
 import { html, useState } from '../preact.js';
 import { S, addEntry, updateEntry, deleteEntry, restoreEntry, toast } from '../store.js';
-import { Sheet, MealPicker, NumField, Field, once } from './common.js';
+import { Sheet, MealPicker, NumField, Field, once, useDirty } from './common.js';
 import { Icon } from './icons.js';
 import { closeSheet, closeAllSheets } from './nav.js';
 import { EntryActions } from './entry-actions.js';
 import { num, fmtInt, mealLabel, mealForTime } from '../util.js';
 
 // For restaurant meals or anything you only know the calories of.
-export function QuickAddSheet({ meal: m0, date: d0, entry }) {
+export function QuickAddSheet({ meal: m0, date: d0, entry, sheetKey }) {
   const [meal, setMeal] = useState(entry?.meal || m0 || mealForTime());
   const date = entry?.date || d0 || S.ui.date;
   const [name, setName] = useState(entry?.name || '');
@@ -15,6 +15,7 @@ export function QuickAddSheet({ meal: m0, date: d0, entry }) {
   const [p, setP] = useState(entry?.n.p ? String(entry.n.p) : '');
   const [c, setC] = useState(entry?.n.c ? String(entry.n.c) : '');
   const [f, setF] = useState(entry?.n.f ? String(entry.n.f) : '');
+  useDirty(sheetKey, !entry && !!(name.trim() || kcal || p || c || f));
 
   async function save() {
     const k = num(kcal);
@@ -22,9 +23,9 @@ export function QuickAddSheet({ meal: m0, date: d0, entry }) {
     const n = { kcal: k, p: num(p) || 0, c: num(c) || 0, f: num(f) || 0, fiber: 0, sugar: 0, addedSugar: 0, satFat: 0, sodium: 0 };
     const payload = { date, meal, foodId: null, name: name.trim() || 'Quick add', brand: '', qty: 1, unit: 'quick', amount: '', grams: 0, n };
     if (entry) {
-      await updateEntry({ ...entry, ...payload });
+      await updateEntry({ ...(S.entries.find(x => x.id === entry.id) || entry), ...payload });
       toast('Saved');
-      closeSheet();
+      closeSheet({ saved: true });
     } else {
       const made = await addEntry(payload);
       S.ui.date = date;
@@ -35,7 +36,7 @@ export function QuickAddSheet({ meal: m0, date: d0, entry }) {
   }
   async function remove() {
     const e = await deleteEntry(entry.id);
-    closeSheet();
+    closeSheet({ saved: true });
     toast('Removed', { label: 'Undo', fn: () => restoreEntry(e) });
   }
 

@@ -62,7 +62,7 @@ function ScoreRing({ score, tone, size = 88 }) {
 function DayColumn({ d }) {
   const letter = parseKey(d.date).toLocaleDateString(undefined, { weekday: 'narrow' });
   const h = Math.min(d.ratio, 1.3) / 1.3;
-  const status = !d.eligible ? 'before' : d.logged ? d.cal : d.kcal > 0 ? 'partial' : 'empty';
+  const status = !d.eligible ? 'before' : d.fasted ? 'fasted' : d.logged ? d.cal : d.kcal > 0 ? 'partial' : 'empty';
   const label = `${prettyDate(d.date)}: ${!d.eligible ? 'before you started' : d.kcal > 0 ? `${fmtInt(d.kcal)} kcal${d.logged ? '' : ' (partly logged)'}` : 'nothing logged'}`
     + `${d.proteinHit ? ', protein hit' : ''}. Open this day.`;
   const open = () => { S.ui.date = d.date; setTab('today'); emit(); };
@@ -157,6 +157,6 @@ export function ScoreInfoSheet({ offset = 0 }) {
       </div>`)}
     </div>
     <p class="muted small">Ratings: 90+ excellent · 75+ great · 60+ good · 40+ building. A logged day has at least 800 kcal
-      (or 40% of your target) entered, so a forgotten day never looks like a low-calorie one. Protein counts at ${Math.round(PROTEIN_HIT * 100)}% of target.</p>
+      (or 55% of your target) entered, or the day is marked complete or fasted, so a forgotten day never looks like a low-calorie one. Protein counts at ${Math.round(PROTEIN_HIT * 100)}% of target.</p>
   <//>`;
 }

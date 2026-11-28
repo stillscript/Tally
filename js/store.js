@@ -94,7 +94,7 @@ export function recentFoods(limit = 30) {
   const sorted = [...S.entries].sort((a, b) => b.createdAt - a.createdAt);
   for (const e of sorted) {
     if (out.length >= limit) break;
-    if (!e.foodId || seen.has(e.foodId)) continue;
+    if (!e.foodId || seen.has(e.foodId) || S.meta.hiddenFoods?.[e.foodId]) continue;
     seen.add(e.foodId);
     const f = S.foods.get(e.foodId);
     if (f) out.push(f);
@@ -177,7 +177,7 @@ export async function saveAltCache(cache) {
 }
 
 // ---- saved meals ----
-const mealItem = ({ id, createdAt, date, meal, ...rest }) => rest;
+const mealItem = ({ id, createdAt, date, meal, at, atSrc, ...rest }) => rest;
 export async function saveMealTemplate(name, entries) {
   const m = { id: uid(), name, items: entries.map(mealItem), createdAt: Date.now(), usedAt: Date.now() };
   S.meals = [m, ...S.meals];
@@ -204,8 +204,29 @@ export async function upsertFood(food) {
   return f;
 }
 
+// Remove a food from your list. Logged days keep their own numbers, so nothing past changes.
+export async function deleteFood(id) {
+  const f = S.foods.get(id);
+  if (!f) return null;
+  S.foods.delete(id);
+  if (f.barcode && S.byBarcode.get(f.barcode) === id) S.byBarcode.delete(f.barcode);
+  S.foodsVersion++;
+  emit();
+  await remove('foods', id);
+  return f;
+}
+
+// Hide a food from Recent (it stays in your foods and history).
+export async function setFoodHidden(id, hidden) {
+  const h = { ...(S.meta.hiddenFoods || {}) };
+  if (hidden) h[id] = true;
+  else delete h[id];
+  await saveMeta({ hiddenFoods: h });
+  emit();
+}
+
 // Optional listeners (celebrations) told about every new log, with the day's totals beforehand.
-export const hooks = { onLogged: null };
+export const hooks = { onLogged: null, stampTime: null, onReset: null };
 
 export async function addEntry(e) {
   return (await addEntries([e]))[0];
@@ -214,7 +235,8 @@ export async function addEntries(list) {
   const now = Date.now();
   const date = list[0]?.date;
   const before = date ? dayTotals(date) : null;
-  const made = list.map((e, i) => ({ ...e, id: uid(), createdAt: now + i }));
+  const stamp = date && hooks.stampTime && list.some(e => e.at == null) ? hooks.stampTime({ date, meal: list[0].meal }) : null;
+  const made = list.map((e, i) => ({ ...(e.at == null && stamp ? stamp : {}), ...e, id: uid(), createdAt: now + i }));
   S.entries = [...S.entries, ...made];
   emit();
   try { hooks.onLogged?.(made, { date, before }); } catch (err) { console.warn(err); }
@@ -222,9 +244,32 @@ export async function addEntries(list) {
   return made;
 }
 export async function updateEntry(e) {
+  if (!S.entries.some(x => x.id === e.id)) return;
   S.entries = S.entries.map(x => (x.id === e.id ? e : x));
   emit();
   await save('entries', e);
+}
+
+// Small field changes to many entries at once (e.g. eating times), applied to the current entries:
+// one re-render and one write, and nothing that was edited or deleted meanwhile is undone.
+export async function patchEntries(patches) {
+  const byId = new Map(patches.map(p => [p.id, p]));
+  const changed = [];
+  S.entries = S.entries.map(e => {
+    const p = byId.get(e.id);
+    if (!p) return e;
+    const next = { ...e, ...p };
+    changed.push(next);
+    return next;
+  });
+  if (!changed.length) return;
+  emit();
+  if (S.memoryOnly) return;
+  try {
+    await db.putMany('entries', changed);
+  } catch (err) {
+    console.error(err);
+  }
 }
 export async function deleteEntry(id) {
   const e = S.entries.find(x => x.id === id);
@@ -301,6 +346,9 @@ export async function importData(d) {
   payload.foods.forEach(indexFood);
   S.entries = payload.entries;
   S.weights = [...payload.weights].sort((a, b) => a.date.localeCompare(b.date));
+  S.altCache = {};
+  S.ui = { ...S.ui, parked: [], plate: [], closing: [] };
+  hooks.onReset?.('import');
   emit();
 }
 
@@ -310,7 +358,8 @@ export async function eraseAll() {
     profile: null, settings: { ...DEFAULT_SETTINGS }, meta: freshMeta(), altCache: {}, meals: [],
     foods: new Map(), byBarcode: new Map(), entries: [], weights: [],
   });
-  S.ui = { ...S.ui, tab: 'today', date: todayKey(), toast: null };
+  S.ui = { ...S.ui, tab: 'today', date: todayKey(), toast: null, parked: [], plate: [], closing: [] };
+  hooks.onReset?.('erase');
   syncAppearance();
   emit();
 }

@@ -8,6 +8,7 @@ import { fetchCategoryProducts } from './sources.js';
 import { isLoggedDay } from './goals.js';
 import { cansIn, zeroDrinkLimit, fmtCans } from './drinks.js';
 import { todayKey, addDays, daysBetween, parseKey, fmtG, fmtInt, pct, ordinal, hash, mean } from './util.js';
+import { allCandidates, buildCtx, cardSentence } from './cards.js';
 
 const DV = { satFat: 20, sodium: 2300, addedSugar: 50, fiber: 28 };
 
@@ -239,10 +240,13 @@ export function proteinFriendlyFoods(limit = 3) {
     .slice(0, limit);
 }
 
-// ---------- weekly patterns (Your week card) ----------
-// Observations about one 7-day window. Averages and protein days live in the card itself,
-// so these stick to what the numbers alone don't show.
-export function weeklyPatterns(start, end) {
+// ---------- weekly patterns (Your week card, check-in) ----------
+// Observations about one 7-day window, as [{ tone, text, card? }]. Averages and protein days live in the
+// card itself, so these stick to what the numbers alone don't show. The classic observations come
+// first; the insight engine (js/cards.js) fills in with week-sized cards, one per topic.
+const COVERED_BY_WEEK_CARD = new Set(['protein-days-week', 'kcal-avg-target', 'kcal-on-target', 'logged-forgiving', 'logged-streak']);
+
+export function weeklyPatterns(start, end, { max = 3 } = {}) {
   const t = S.profile.targets;
   const days = [];
   for (let d = start; d <= end; d = addDays(d, 1)) {
@@ -268,22 +272,37 @@ export function weeklyPatterns(start, end) {
     const cans = days.map(o => o.list.reduce((s, e) => s + cansIn(e), 0));
     const over = cans.filter(c => c > limit + 0.05).length;
     const avg = mean(cans);
-    if (over >= 2) out.push({ tone: 'warn', text: `Zero-sugar drinks went over your limit of ${limit} on ${over} of ${days.length} days (about ${fmtCans(avg)} a day).` });
+    if (over >= 2) out.push({ topic: 'drinks', tone: 'warn', text: `Zero-sugar drinks went over your limit of ${limit} on ${over} of ${days.length} days (about ${fmtCans(avg)} a day).` });
   }
   const [topName, topKcal] = [...byName.entries()].sort((a, b) => b[1] - a[1])[0] || [];
   if (topName && topKcal / total >= 0.12) {
-    out.push({ tone: 'info', text: `${topName} was ${pct(topKcal / total)} of your calories (${fmtInt(topKcal)} kcal).` });
+    out.push({ topic: 'foods', tone: 'info', text: `${topName} was ${pct(topKcal / total)} of your calories (${fmtInt(topKcal)} kcal).` });
   }
   const weekend = days.filter(o => [0, 6].includes(parseKey(o.d).getDay()));
   const weekday = days.filter(o => ![0, 6].includes(parseKey(o.d).getDay()));
   if (weekend.length && weekday.length) {
     const gap = mean(weekend.map(o => o.tot.kcal)) - mean(weekday.map(o => o.tot.kcal));
-    if (gap >= 250) out.push({ tone: 'warn', text: `Weekends ran about ${fmtInt(gap)} kcal higher than weekdays.` });
+    if (gap >= 250) out.push({ topic: 'calories', tone: 'warn', text: `Weekends ran about ${fmtInt(gap)} kcal higher than weekdays.` });
   }
   if (total && fatKcal / total >= 0.4) {
-    out.push({ tone: 'info', text: `${pct(fatKcal / total)} of your calories came from fat. Trimming fat is usually the easiest way to make room for more protein.` });
+    out.push({ topic: 'calories', tone: 'info', text: `${pct(fatKcal / total)} of your calories came from fat. Trimming fat is usually the easiest way to make room for more protein.` });
   } else if (total && snackKcal / total >= 0.3) {
-    out.push({ tone: 'info', text: `Snacks made up ${pct(snackKcal / total)} of your calories.` });
+    out.push({ topic: 'calories', tone: 'info', text: `Snacks made up ${pct(snackKcal / total)} of your calories.` });
   }
-  return out.slice(0, 3);
+  // Fill up from the engine: week-sized cards on topics not covered yet.
+  if (out.length < max) {
+    let cands = [];
+    try {
+      const date = addDays(end, 1);
+      cands = allCandidates(date, { ctx: buildCtx(date), external: false });
+    } catch (e) { console.warn(e); }
+    const topics = new Set(out.map(o => o.topic));
+    for (const c of cands) {
+      if (out.length >= max) break;
+      if (!c.week || COVERED_BY_WEEK_CARD.has(c.id) || topics.has(c.topic) || (c.id === 'kcal-snack-share' && topics.has('calories'))) continue;
+      topics.add(c.topic);
+      out.push({ topic: c.topic, tone: c.tone === 'good' ? 'good' : c.tone, text: cardSentence(c), card: c });
+    }
+  }
+  return out.slice(0, max);
 }

@@ -6,7 +6,7 @@ import { AddSheet } from './add.js';
 import { QuickAddSheet } from './quickadd.js';
 import { LabelSheet } from './label.js';
 import { WeightSheet } from './weight.js';
-import { CheckInSheet } from './checkin.js';
+import { CheckInSheet, PlateauSheet } from './checkin.js';
 import { ProfileSheet, TargetsSheet, PreferencesSheet, FoodDataSheet, DataSheet } from './settings.js';
 import { AppearanceSheet } from './appearance.js';
 import { ZeroDrinksSheet } from './drinks.js';
@@ -16,6 +16,7 @@ import { AiSetupSheet, PhotoSheet, RestaurantSheet, CoachSheet, AiEntrySheet } f
 import { VoiceSheet } from './voice.js';
 import { WhatsNewSheet } from './whatsnew.js';
 import { ScoreInfoSheet } from './week.js';
+import { TimeSheet } from './timing.js';
 
 const SHEETS = {
   food: FoodSheet,
@@ -25,6 +26,7 @@ const SHEETS = {
   label: LabelSheet,
   weight: WeightSheet,
   checkin: CheckInSheet,
+  plateau: PlateauSheet,
   profile: ProfileSheet,
   targets: TargetsSheet,
   preferences: PreferencesSheet,
@@ -43,12 +45,19 @@ const SHEETS = {
   voice: VoiceSheet,
   'whats-new': WhatsNewSheet,
   'score-info': ScoreInfoSheet,
+  time: TimeSheet,
 };
 
+// Each sheet gets its key as `sheetKey` (for setDirty). Parked sheets stay mounted but hidden, so their state,
+// including an AI request still running, survives until they're reopened.
 export function SheetHost() {
-  const show = (s, closing) => {
+  const show = (s, state) => {
     const C = SHEETS[s.type];
-    return C ? html`<div class=${'sheet-layer' + (closing ? ' closing' : '')} key=${s.key}><${C} ...${s.props} /></div>` : null;
+    return C ? html`<div class=${'sheet-layer ' + state} key=${s.key} hidden=${state === 'parked'}><${C} ...${s.props} sheetKey=${s.key} /></div>` : null;
   };
-  return [...S.ui.sheets.map(s => show(s, false)), ...(S.ui.closing || []).map(s => show(s, true))];
+  return [
+    ...S.ui.sheets.map(s => show(s, 'open')),
+    ...(S.ui.parked || []).map(s => show(s, 'parked')),
+    ...(S.ui.closing || []).map(s => show(s, 'closing')),
+  ];
 }

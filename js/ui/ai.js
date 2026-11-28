@@ -6,7 +6,7 @@ import {
 } from '../ai.js';
 import { sourceLabel } from '../sources.js';
 import { dataSummary } from '../summary.js';
-import { Sheet, MealPicker, Field, Note, Seg, once } from './common.js';
+import { Sheet, MealPicker, Field, Note, Seg, once, useDirty } from './common.js';
 import { EntryActions } from './entry-actions.js';
 import { Icon } from './icons.js';
 import { openSheet, replaceSheet, closeSheet, closeAllSheets } from './nav.js';
@@ -213,7 +213,7 @@ function ConnectForm({ p, next, nextProps, onSwitch }) {
       });
       toast(`${p.name} is connected`);
       if (next) replaceSheet(next, nextProps || {});
-      else closeSheet();
+      else closeSheet({ saved: true });
     } catch (e) {
       setErr(e.message);
       setState(null);
@@ -257,7 +257,7 @@ export function openAi(sheet, props = {}) {
 }
 
 // ---------- meal photo ----------
-export function PhotoSheet({ meal: m0, date: d0 }) {
+export function PhotoSheet({ meal: m0, date: d0, sheetKey }) {
   const [meal, setMeal] = useState(m0 || mealForTime());
   const date = d0 || S.ui.date;
   const [stage, setStage] = useState('pick');
@@ -271,6 +271,8 @@ export function PhotoSheet({ meal: m0, date: d0 }) {
   const cam = useRef(null);
   const lib = useRef(null);
   const name = aiName();
+  // An estimate (or one on its way) costs money: never lose it to a stray close.
+  useDirty(sheetKey, stage === 'working' || stage === 'review' ? 'keep' : img ? true : false);
 
   async function pick(e) {
     const f = e.currentTarget.files?.[0];
@@ -328,7 +330,7 @@ export function PhotoSheet({ meal: m0, date: d0 }) {
     ${stage === 'working' && html`<${Working} title=${`${name} is looking at your meal…`} sub="Usually 5–20 seconds" />`}
     ${stage === 'review' && html`
       <${Field} label="Meal name"><input class="input" value=${dish} onInput=${e => setDish(e.currentTarget.value)} /><//>
-      <div class="badges"><span class=${'badge conf-' + res.confidence}>${res.confidence} confidence</span><span class="badge">AI estimate · adjust if needed</span></div>
+      <div class="badges"><span class=${'badge conf-' + res.confidence}>${res.confidence} confidence</span><span class="badge">${res.fromCache ? 'Saved estimate · no new charge' : 'AI estimate · adjust if needed'}</span></div>
       <${MealItems} items=${items} setItems=${setItems} />
       <${Totals} t=${t} />
       ${revised ? html`<${Revised} r=${{ ...revised, after: t.kcal }} />` : res.assumptions && html`<${Note} tone="info">${res.assumptions}<//>`}
@@ -341,7 +343,7 @@ export function PhotoSheet({ meal: m0, date: d0 }) {
 // ---------- restaurant ----------
 const BASIS = { official: 'Official nutrition info', third_party: 'Third-party data', estimate: 'Estimate' };
 
-export function RestaurantSheet({ meal: m0, date: d0 }) {
+export function RestaurantSheet({ meal: m0, date: d0, sheetKey }) {
   const [meal, setMeal] = useState(m0 || mealForTime());
   const date = d0 || S.ui.date;
   const [place, setPlace] = useState('');
@@ -353,6 +355,7 @@ export function RestaurantSheet({ meal: m0, date: d0 }) {
   const [revised, setRevised] = useState(null);
   const [err, setErr] = useState('');
   const ai = aiName();
+  useDirty(sheetKey, stage === 'working' || stage === 'review' ? 'keep' : place.trim() || order.trim() ? true : false);
 
   async function run() {
     if (!place.trim() || !order.trim()) return toast('Add the restaurant and what you ordered');
@@ -392,7 +395,7 @@ export function RestaurantSheet({ meal: m0, date: d0 }) {
     ${stage === 'working' && html`<${Working} title=${`Checking ${place.trim()}’s nutrition info…`} sub=${`${ai} is searching the web. Usually 15–40 seconds.`} />`}
     ${stage === 'review' && html`
       <${Field} label="Meal name"><input class="input" value=${name} onInput=${e => setName(e.currentTarget.value)} /><//>
-      <div class="badges"><span class=${'badge basis-' + res.basis}>${BASIS[res.basis] || res.basis}</span><span class="badge">${res.restaurant}</span></div>
+      <div class="badges"><span class=${'badge basis-' + res.basis}>${BASIS[res.basis] || res.basis}</span><span class="badge">${res.restaurant}</span>${res.fromCache && html`<span class="badge">Saved lookup · no new charge</span>`}</div>
       <${MealItems} items=${items} setItems=${setItems} macrosAsSub />
       <${Totals} t=${t} />
       ${revised ? html`<${Revised} r=${{ ...revised, after: t.kcal }} />` : res.notes && html`<${Note} tone="info">${res.notes}<//>`}
@@ -426,7 +429,7 @@ function itemsForEntry(e) {
 
 const PORTIONS = [{ value: 1, label: 'All' }, { value: 0.75, label: '¾' }, { value: 0.5, label: '½' }, { value: 0.25, label: '¼' }];
 
-export function AiEntrySheet({ entry }) {
+export function AiEntrySheet({ entry, sheetKey }) {
   const food = S.foods.get(entry.foodId);
   const restaurant = food?.source === 'ai-restaurant';
   const start = useMemo(() => itemsForEntry(entry), []);
@@ -436,6 +439,8 @@ export function AiEntrySheet({ entry }) {
   const [meal, setMeal] = useState(entry.meal);
   const [revised, setRevised] = useState(null);
   const effective = () => eatenOf(items).map(i => scale(i, eaten));
+  const changed = revised || eaten !== start.eaten || name !== entry.name || meal !== entry.meal || items !== start.items;
+  useDirty(sheetKey, revised ? 'keep' : changed);
   const t = sum(effective());
 
   async function save() {
@@ -443,16 +448,16 @@ export function AiEntrySheet({ entry }) {
     const kept = items.map(i => ({ ...compact(applied(i)), ...(i.on ? {} : { off: true }) }));
     const whole = restaurant ? 'order' : 'plate';
     await updateEntry({
-      ...entry, name: name.trim() || entry.name, meal, n: toN(t), aiItems: kept, eaten,
+      ...(S.entries.find(x => x.id === entry.id) || entry), name: name.trim() || entry.name, meal, n: toN(t), aiItems: kept, eaten,
       grams: restaurant ? 100 * eaten : t.grams || entry.grams,
       amount: eaten !== 1 ? `${frac(eaten)} of the ${whole}` : entry.aiItems || revised ? (restaurant ? '1 order' : 'photo estimate') : entry.amount,
     });
     toast('Saved');
-    closeSheet();
+    closeSheet({ saved: true });
   }
   async function remove() {
     const e = await deleteEntry(entry.id);
-    closeSheet();
+    closeSheet({ saved: true });
     toast('Removed', { label: 'Undo', fn: () => restoreEntry(e) });
   }
 
@@ -518,7 +523,7 @@ function Rich({ text }) {
   return blocks.map(b => (b.li ? html`<ul>${b.li.map(x => html`<li>${inline(x)}</li>`)}</ul>` : html`<p>${inline(b.p)}</p>`));
 }
 
-export function CoachSheet() {
+export function CoachSheet({ sheetKey }) {
   const summary = useMemo(() => dataSummary(), []);
   const [shown, setShown] = useState([]); // { role, text }
   const [q, setQ] = useState('');
@@ -526,6 +531,7 @@ export function CoachSheet() {
   const [err, setErr] = useState('');
   const end = useRef(null);
   const name = aiName();
+  useDirty(sheetKey, shown.length || busy ? 'keep' : q.trim() ? true : false);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [shown.length, busy]);
 
   async function ask(text) {

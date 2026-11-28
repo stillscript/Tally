@@ -18,6 +18,18 @@ const SHELL = [
   './js/ai/http.js', './js/ai/claude.js', './js/ai/responses.js', './js/ai/gemini.js',
   './js/ui/appearance.js', './js/ui/entry-actions.js', './js/ui/backup.js',
   './js/drinks.js', './js/ui/drinks.js', './js/foodicon.js',
+  './js/cards.js',
+  './js/history.js',
+  './js/timing.js',
+  './js/ui/cards.js',
+  './js/ui/daystatus.js',
+  './js/ui/foods.js',
+  './js/ui/plan.js',
+  './js/ui/timing.js',
+  './css/cards.css',
+  './css/coach.css',
+  './css/progress.css',
+  './css/timing.css',
 ];
 const CDN_HOSTS = ['cdn.jsdelivr.net', 'fastly.jsdelivr.net'];
 const CDN_PRELOAD = [

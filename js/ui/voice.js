@@ -2,7 +2,7 @@ import { html, useState, useEffect, useRef, useMemo } from '../preact.js';
 import { S, addEntries, upsertFood, deleteEntry, toast } from '../store.js';
 import { parseSpoken, entryFor } from '../parse.js';
 import { hasAiKey, aiName, estimateText } from '../ai.js';
-import { Sheet, MealPicker, once } from './common.js';
+import { Sheet, MealPicker, once, useDirty } from './common.js';
 import { Icon } from './icons.js';
 import { closeAllSheets } from './nav.js';
 import { logSavedMeal } from './meals.js';
@@ -29,7 +29,7 @@ function aiItemToFood(i) {
   };
 }
 
-export function VoiceSheet({ meal: m0, date: d0 }) {
+export function VoiceSheet({ meal: m0, date: d0, sheetKey }) {
   const [meal, setMeal] = useState(m0 || mealForTime());
   const date = d0 || S.ui.date;
   const [text, setText] = useState('');
@@ -39,6 +39,7 @@ export function VoiceSheet({ meal: m0, date: d0 }) {
   const [aiItems, setAiItems] = useState([]); // { key, food, qty, unit }
   const [aiBusy, setAiBusy] = useState(false);
   const rec = useRef(null);
+  useDirty(sheetKey, aiItems.length || aiBusy ? 'keep' : !!text.trim());
 
   const parsed = useMemo(() => parseSpoken(text), [text, S.foods.size, S.meals]);
   useEffect(() => () => rec.current?.abort?.(), []);

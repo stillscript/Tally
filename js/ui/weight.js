@@ -19,12 +19,12 @@ export function WeightSheet({ date: d0 }) {
     if (!(kg > 25 && kg < 350)) return toast('Enter your weight');
     await setWeight(date, kg);
     toast('Weight saved');
-    closeSheet();
+    closeSheet({ saved: true });
   }
   async function remove() {
     await deleteWeight(date);
     toast('Weigh-in removed');
-    closeSheet();
+    closeSheet({ saved: true });
   }
 
   return html`<${Sheet} title="Log weight" footer=${html`
@@ -32,7 +32,7 @@ export function WeightSheet({ date: d0 }) {
       <button class="btn primary grow" onClick=${() => once(save)}>Save</button>`}>
     <div class="weight-input">
       <input class="input huge" inputmode="decimal" autoFocus value=${val} placeholder=${last ? fmtW(last.kg, units) : '0.0'}
-        onInput=${e => setVal(e.currentTarget.value)} aria-label=${'Weight in ' + wUnit(units)} />
+        onInput=${e => setVal(e.currentTarget.value)} enterkeyhint="done" onKeyDown=${e => { if (e.key === 'Enter') once(save); }} aria-label=${'Weight in ' + wUnit(units)} />
       <span class="huge-unit">${wUnit(units)}</span>
     </div>
     <${Field} label="Date">

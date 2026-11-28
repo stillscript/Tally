@@ -95,8 +95,7 @@ const RULES = [
   [/\b(beans?|lentils?|chickpeas?|hummus|black beans?)\b/, '🫘'],
   [/\b(potato(es)?|mashed)\b/, '🥔'],
   // sweets and snacks
-  [/\b(protein bar|bars?|chocolate|cocoa|brownies?|candy bar)\b/, '🍫'],
-  [/\b(cookies?|biscuits?)\b/, '🍪'],
+  [/\b(protein bar|bars?|brownies?|candy bar)\b/, '🍫'],
   [/\b(donuts?|doughnuts?)\b/, '🍩'],
   [/\b(cupcakes?|muffins?)\b/, '🧁'],
   [/\b(cake|cheesecake)\b/, '🍰'],
@@ -127,6 +126,22 @@ export function foodIcon(food) {
   const out = icon || '🍽️';
   cache.set(key, out);
   return out;
+}
+
+// A food-group tint for the tile behind the emoji, so lists scan at a glance.
+const TONES = {
+  protein: '🍗🥩🍖🥓🐟🍤🥚🥢🌭🍣',
+  produce: '🍎🍌🍊🍋🍓🫐🍇🍉🍈🍍🥭🍑🍐🍒🥝🥑🥥🥦🥬🥕🍅🥒🫑🧅🧄🍄🌽🍆🫛🫘🥔🍠🥗🌱',
+  grain: '🥣🥞🧇🥯🥐🥪🌯🌮🍕🍔🍟🍝🍜🍚🍞🥨🍿🍘🍛🍲',
+  dairy: '🧀🥛🧈🍨',
+  sweet: '🍫🍪🍩🧁🍰🥧🍬🍯',
+  drink: '☕🍵🧃🍺🍷🥃🍸💧🥤',
+  fat: '🥜🫒🫗',
+};
+export function foodTone(food) {
+  const icon = foodIcon(food);
+  for (const [tone, list] of Object.entries(TONES)) if (list.includes(icon)) return tone;
+  return 'other';
 }
 
 // Friendlier names for database foods: "Oatmeal, cooked with water" → "Oatmeal" + "cooked with water".

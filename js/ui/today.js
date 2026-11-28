@@ -4,19 +4,68 @@ import { backupOverdue } from './backup.js';
 import { latestTrendKg, weightSeries, checkInDue, lifts, nutrientGuides, computeTargets } from '../goals.js';
 import { fillTheGap } from '../fillgap.js';
 import { amountText, hasUsdaKey } from '../sources.js';
-import { Ring, MacroBar, FoodTile } from './common.js';
+import { Ring, MacroBar, FoodTile, RollNumber } from './common.js';
 import { nameParts } from '../foodicon.js';
 import { Icon } from './icons.js';
 import { openSheet, goTo } from './nav.js';
-import { isAiMeal } from './ai.js';
-import { BackupCard } from './backup.js';
+import { isAiMeal, openAi } from './ai.js';
+import { TodayNudge } from './cards.js';
+import { TimeChip, openTime } from './timing.js';
+import { DayStatus } from './daystatus.js';
 import { DrinksPill } from './drinks.js';
 import { caffeineOn } from '../drinks.js';
-import { MEALS, todayKey, addDays, prettyDate, fmtInt, fmtG, fmtW, wUnit, mealForTime, mealLabel } from '../util.js';
+import { MEALS, todayKey, addDays, parseKey, prettyDate, fmtInt, fmtG, fmtW, wUnit, mealForTime, mealLabel } from '../util.js';
 
 function go(delta) {
   S.ui.date = addDays(S.ui.date, delta);
   emit();
+}
+
+// Monday-first week containing a date.
+function weekOf(date) {
+  const d = parseKey(date);
+  const back = (d.getDay() + 6) % 7;
+  const start = addDays(date, -back);
+  return Array.from({ length: 7 }, (_, i) => addDays(start, i));
+}
+
+// Tap any day of the week; arrows move a week at a time. Each day shows a tiny ring of calories vs target.
+function WeekStrip({ date }) {
+  const days = weekOf(date);
+  const today = todayKey();
+  const target = S.profile.targets.kcal;
+  return html`<div class="day-strip" role="tablist" aria-label="Choose a day">
+    <button class="ws-arrow" onClick=${() => go(-7)} aria-label="Previous week"><${Icon} n="left" size=${18} /></button>
+    ${days.map(d => {
+      const kcal = entriesFor(d).reduce((s, e) => s + e.n.kcal, 0);
+      const f = target > 0 ? Math.min(1, kcal / target) : 0;
+      const future = d > today;
+      const dt = parseKey(d);
+      const c = 2 * Math.PI * 13;
+      return html`<button role="tab" aria-selected=${d === date} disabled=${future}
+        class=${'ws-day' + (d === date ? ' on' : '') + (d === today ? ' today' : '') + (kcal > target * 1.08 ? ' over' : '')}
+        onClick=${() => { S.ui.date = d; emit(); }} aria-label=${dt.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}>
+        <span class="ws-dow">${dt.toLocaleDateString(undefined, { weekday: 'narrow' })}</span>
+        <span class="ws-ring"><svg viewBox="0 0 30 30" aria-hidden="true">
+          <circle cx="15" cy="15" r="13" class="ws-track" />
+          ${kcal > 0 && html`<circle cx="15" cy="15" r="13" class="ws-fill" stroke-dasharray=${c} stroke-dashoffset=${c * (1 - f)} transform="rotate(-90 15 15)" />`}
+        </svg><b class="num">${dt.getDate()}</b></span>
+      </button>`;
+    })}
+    <button class="ws-arrow" onClick=${() => go(7)} disabled=${days[6] >= today} aria-label="Next week"><${Icon} n="right" size=${18} /></button>
+  </div>`;
+}
+
+// The way in to logging, right on Today: search, voice or photo.
+function LogBar({ date }) {
+  const meal = date === todayKey() ? mealForTime() : 'dinner';
+  return html`<div class="log-bar">
+    <button class="lb-search" onClick=${() => openSheet('add', { meal, date })}>
+      <${Icon} n="search" size=${20} /><span>Log food</span>
+    </button>
+    <button class="lb-chip" onClick=${() => openSheet('voice', { meal, date })} aria-label="Say what you ate"><${Icon} n="mic" size=${20} /></button>
+    <button class="lb-chip" onClick=${() => openAi('photo', { meal, date })} aria-label="Log a meal photo"><${Icon} n="camera" size=${20} /></button>
+  </div>`;
 }
 
 function Entry({ e }) {
@@ -27,7 +76,7 @@ function Entry({ e }) {
     <${FoodTile} food=${e} />
     <span class="e-main">
       <span class="e-name">${title}</span>
-      <span class="e-sub">${[e.brand, detail, e.amount].filter(Boolean).join(' · ')}</span>
+      <span class="e-sub"><${TimeChip} entry=${e} />${[e.brand, detail, e.amount].filter(Boolean).join(' · ')}</span>
     </span>
     <span class="e-nums"><b>${fmtInt(e.n.kcal)}</b><small>${fmtG(e.n.p)}g P</small></span>
   </button>`;
@@ -42,7 +91,7 @@ function Meal({ meal, date, list }) {
   const goodP = perMealProtein();
   const yesterday = list.length ? [] : entriesFor(addDays(date, -1)).filter(e => e.meal === meal.id);
   async function copy() {
-    const made = await addEntries(yesterday.map(({ id, createdAt, ...rest }) => ({ ...rest, date })));
+    const made = await addEntries(yesterday.map(({ id, createdAt, at, atSrc, ...rest }) => ({ ...rest, date })));
     toast(`Copied ${made.length} item${made.length > 1 ? 's' : ''} to ${meal.label}`, { label: 'Undo', fn: () => made.forEach(e => deleteEntry(e.id)) });
   }
   return html`<section class="meal">
@@ -50,6 +99,7 @@ function Meal({ meal, date, list }) {
       <h3>${meal.label}</h3>
       ${list.length > 0 && html`<span class="meal-kcal">${fmtInt(kcal)} kcal · <span class=${goodP && p >= goodP ? 'meal-p good' : 'meal-p'}
         title=${goodP ? `About ${goodP} g a meal spreads your protein well` : ''}>${fmtInt(p)} g P</span></span>`}
+      ${list.length > 0 && html`<button class="icon-btn" onClick=${() => openTime(list)} aria-label=${'Set the time for ' + meal.label}><${Icon} n="clock" size=${19} /></button>`}
       ${list.length >= 2 && html`<button class="icon-btn" onClick=${() => openSheet('save-meal', { date, meal: meal.id })} aria-label=${'Save ' + meal.label + ' as a meal for one-tap logging'}>
         <${Icon} n="save" size=${19} /></button>`}
       <button class="icon-btn add" onClick=${() => openSheet('add', { meal: meal.id, date })} aria-label=${'Add to ' + meal.label}>
@@ -172,33 +222,34 @@ export function Today() {
   const list = entriesFor(date);
 
   return html`<div class="today">
-    <header class="day-nav">
-      <button class="icon-btn" onClick=${() => go(-1)} aria-label="Previous day"><${Icon} n="left" /></button>
-      <button class="day-title" onClick=${() => { S.ui.date = todayKey(); emit(); }}>${prettyDate(date)}</button>
-      <button class="icon-btn" onClick=${() => go(1)} disabled=${isToday} aria-label="Next day"><${Icon} n="right" /></button>
+    <header class="today-head">
+      <h1 class="screen-title">${prettyDate(date)}</h1>
+      ${!isToday && html`<button class="btn small" onClick=${() => { S.ui.date = todayKey(); emit(); }}>Today</button>`}
     </header>
+    <${WeekStrip} date=${date} />
 
     <section class="card summary">
       <div class="ring-wrap">
         <${Ring} value=${tot.kcal} max=${t.kcal} over=${over} />
         <div class="ring-center">
-          <span class=${'ring-num' + (over ? ' over' : '')}>${fmtInt(Math.abs(left))}</span>
+          <span class=${'ring-num num' + (over ? ' over' : '')}><${RollNumber} value=${Math.abs(left)} /></span>
           <span class="ring-label">${over ? 'kcal over' : 'kcal left'}</span>
         </div>
       </div>
       <button class="summary-side" onClick=${() => openSheet('targets-info')} title="How your targets are set">
-        <span class="eaten"><span><b>${fmtInt(tot.kcal)}</b> eaten</span><span class="muted">of ${fmtInt(t.kcal)} <${Icon} n="info" size=${14} className="inline-icon" /></span></span>
-        <${MacroBar} label="Protein" value=${tot.p} target=${t.protein} cls="protein"
-          note=${S.profile.lifts === true && !S.profile.manualTargets ? 'set higher because you lift' : null} />
+        <span class="eaten"><span><b class="num"><${RollNumber} value=${tot.kcal} /></b> eaten</span><span class="muted">of ${fmtInt(t.kcal)} <${Icon} n="info" size=${14} className="inline-icon" /></span></span>
+        <${MacroBar} label="Protein" value=${tot.p} target=${t.protein} cls="protein" />
         <${MacroBar} label="Carbs" value=${tot.c} target=${t.carbs} cls="carbs" />
         <${MacroBar} label="Fat" value=${tot.f} target=${t.fat} cls="fat" />
       </button>
       <${NutrientPanel} tot=${tot} kcal=${t.kcal} />
     </section>
 
+    <${LogBar} date=${date} />
+
     ${S.profile.lifts === undefined ? html`<${LiftCard} />`
       : isToday && !hasUsdaKey() && !S.meta.usdaCardHidden ? html`<${KeyCard} />`
-      : isToday && backupOverdue() ? html`<${BackupCard} />` : null}
+      : isToday ? html`<${TodayNudge} key=${date} date=${date} />` : null}
 
     <div class="pills">
       <button class="pill" onClick=${() => openSheet('weight', { date })}>
@@ -207,11 +258,8 @@ export function Today() {
           : html`<span>${isToday ? 'Log today’s weight' : 'Log weight for this day'}</span>`}
       </button>
       <${DrinksPill} date=${date} />
+      <${DayStatus} date=${date} />
     </div>
-
-    ${isToday && checkInDue() && html`<button class="card checkin-card" onClick=${() => openSheet('checkin')}>
-      <${Icon} n="spark" /><span><b>Weekly check-in is ready</b><small>See how this week went and fine-tune your targets</small></span><${Icon} n="right" />
-    </button>`}
 
     <${FillGap} date=${date} />
 

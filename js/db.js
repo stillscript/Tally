@@ -36,8 +36,11 @@ function run(store, mode, fn) {
 
 export const db = {
   all: store => run(store, 'readonly', s => s.getAll()),
+  get: (store, key) => run(store, 'readonly', s => s.get(key)),
   put: (store, value, key) => run(store, 'readwrite', s => (key === undefined ? s.put(value) : s.put(value, key))),
   del: (store, key) => run(store, 'readwrite', s => s.delete(key)),
+  // Many records in one transaction.
+  putMany: (store, values) => run(store, 'readwrite', s => { for (const v of values) s.put(v); }),
 
   kvAll: () => open().then(db => new Promise((resolve, reject) => {
     const out = {};

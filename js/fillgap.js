@@ -75,7 +75,10 @@ function scoreCombo(items, aim, kLeft) {
 export function fillTheGap(date = todayKey(), now = new Date()) {
   if (date !== todayKey() || now.getHours() < FROM_HOUR || !S.profile) return null;
   const t = S.profile.targets;
-  const tot = entriesFor(date).reduce((s, e) => ({ p: s.p + e.n.p, kcal: s.kcal + e.n.kcal }), { p: 0, kcal: 0 });
+  const todays = entriesFor(date);
+  // Nothing logged yet means an untracked day, not a protein gap: a snack suggestion for the whole day would mislead.
+  if (!todays.length) return null;
+  const tot = todays.reduce((s, e) => ({ p: s.p + e.n.p, kcal: s.kcal + e.n.kcal }), { p: 0, kcal: 0 });
   const pLeft = t.protein - tot.p;
   const kLeft = t.kcal - tot.kcal;
   if (pLeft < MIN_PROTEIN_LEFT || kLeft < MIN_KCAL_LEFT) return null;
