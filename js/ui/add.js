@@ -2,12 +2,13 @@ import { html, useState, useMemo } from '../preact.js';
 import { S, recentFoods, addEntry, deleteEntry, upsertFood, toast } from '../store.js';
 import { usdaSearch, offSearch, hasUsdaKey, nutrientsFor, findUnit, defaultAmount, amountText } from '../sources.js';
 import { searchLocal, remoteQuery } from '../search.js';
-import { Sheet, MealPicker, Note } from './common.js';
+import { Sheet, MealPicker, Note, FoodTile } from './common.js';
+import { nameParts } from '../foodicon.js';
 import { Icon } from './icons.js';
-import { openSheet, replaceSheet, goTo } from './nav.js';
+import { openSheet, replaceSheet, goTo, closeAllSheets } from './nav.js';
 import { openAi } from './ai.js';
 import { logSavedMeal } from './meals.js';
-import { fmtInt, fmtG, mealLabel, mealForTime, prettyDate } from '../util.js';
+import { fmtInt, fmtG, mealLabel, mealForTime, prettyDate, addDays, todayKey } from '../util.js';
 
 function preview(food) {
   const a = defaultAmount(food);
@@ -15,15 +16,31 @@ function preview(food) {
   return { n: nutrientsFor(food.per100, a.qty * u.g), text: amountText(a.qty, u), a, u };
 }
 
-function FoodRow({ food, onOpen, onQuick, sub }) {
+// Recent foods, ranked for the meal you're adding to: what you usually have at this meal comes first.
+function rankForMeal(list, meal) {
+  const since = addDays(todayKey(), -30);
+  const atMeal = new Map();
+  const anyMeal = new Map();
+  for (const e of S.entries) {
+    if (!e.foodId || e.date < since) continue;
+    anyMeal.set(e.foodId, (anyMeal.get(e.foodId) || 0) + 1);
+    if (e.meal === meal) atMeal.set(e.foodId, (atMeal.get(e.foodId) || 0) + 1);
+  }
+  const score = (f, i) => 3 * (atMeal.get(f.id) || 0) + 0.3 * (anyMeal.get(f.id) || 0) + (list.length - i) * 0.05;
+  return list.map((f, i) => ({ f, s: score(f, i) })).sort((a, b) => b.s - a.s).map(x => x.f);
+}
+
+function FoodRow({ food, onOpen, onQuick, sub, added }) {
   const p = preview(food);
+  const { title, detail } = nameParts(food.name);
   return html`<div class="row">
+    <${FoodTile} food=${food} />
     <button class="row-main" onClick=${onOpen}>
-      <span class="row-name">${food.name}</span>
-      <span class="row-sub">${[food.brand, sub ?? p.text].filter(Boolean).join(' · ')}</span>
+      <span class="row-name">${title}</span>
+      <span class="row-sub">${[food.brand, detail, sub ?? p.text].filter(Boolean).join(' · ')}</span>
     </button>
     <span class="row-kcal"><b>${fmtInt(p.n.kcal)}</b><small>${fmtG(p.n.p)}g P</small></span>
-    ${onQuick && html`<button class="row-add" onClick=${onQuick} aria-label=${'Quick add ' + food.name}><${Icon} n="plus" size=${20} /></button>`}
+    ${onQuick && html`<button class=${'row-add' + (added ? ' done' : '')} onClick=${onQuick} aria-label=${'Quick add ' + food.name}><${Icon} n=${added ? 'check' : 'plus'} size=${20} /></button>`}
   </div>`;
 }
 
@@ -31,6 +48,7 @@ function MealRow({ m, onOpen, onQuick }) {
   const kcal = m.items.reduce((s, i) => s + i.n.kcal, 0);
   const p = m.items.reduce((s, i) => s + i.n.p, 0);
   return html`<div class="row">
+    <${FoodTile} food=${m.items[0] || m} />
     <button class="row-main" onClick=${onOpen}>
       <span class="row-name">${m.name}</span>
       <span class="row-sub">${m.items.length} item${m.items.length > 1 ? 's' : ''} · ${m.items.slice(0, 3).map(i => i.name).join(', ')}</span>
@@ -48,8 +66,10 @@ export function AddSheet({ meal: m0, date: d0 }) {
   const [res, setRes] = useState({});
   const [errs, setErrs] = useState({});
 
-  const recents = useMemo(() => recentFoods(40), [S.entries.length]);
-  const local = useMemo(() => searchLocal(q), [q, S.foods.size, S.meals]);
+  const [added, setAdded] = useState([]); // entries quick-added while this sheet is open
+  // Ranked once per meal choice, so rows never jump around while you tap +.
+  const recents = useMemo(() => rankForMeal(recentFoods(40), meal), [meal]);
+  const local = useMemo(() => searchLocal(q), [q, S.foodsVersion, S.meals]);
   const meals = useMemo(() => [...S.meals].sort((a, b) => b.usedAt - a.usedAt), [S.meals]);
 
   function search(e) {
@@ -80,8 +100,13 @@ export function AddSheet({ meal: m0, date: d0 }) {
       qty: p.a.qty, unit: p.u.key, unitLabel: p.u.label, amount: p.text, grams: p.a.qty * p.u.g, n: p.n,
     });
     S.ui.date = date;
-    toast(`Added to ${mealLabel(meal)} · ${fmtInt(p.n.kcal)} kcal`, { label: 'Undo', fn: () => deleteEntry(made.id) });
+    setAdded(list => [...list, made]);
+    // Clear the search so the next food can be typed straight away.
+    if (q.trim()) { setQ(''); setSubmitted(''); setRes({}); }
+    toast(`Added to ${mealLabel(meal)} · ${fmtInt(p.n.kcal)} kcal`, { label: 'Undo', fn: () => { deleteEntry(made.id); setAdded(list => list.filter(e => e.id !== made.id)); } });
   }
+  const addedIds = new Set(added.map(e => e.foodId));
+  const addedKcal = added.reduce((s, e) => s + e.n.kcal, 0);
 
   const open = food => openSheet('food', { food, meal, date });
   const openMeal = m => openSheet('meal-template', { id: m.id, meal, date });
@@ -102,13 +127,16 @@ export function AddSheet({ meal: m0, date: d0 }) {
 
   const localGroups = html`
     ${local.common.length > 0 && html`<section class="group"><h3 class="group-title">Common foods <span class="muted">· USDA & label data</span></h3>
-      ${local.common.map(f => html`<${FoodRow} key=${f.id} food=${f} onOpen=${() => open(f)} onQuick=${() => quickAdd(f)} />`)}</section>`}
+      ${local.common.map(f => html`<${FoodRow} key=${f.id} food=${f} onOpen=${() => open(f)} onQuick=${() => quickAdd(f)} added=${addedIds.has(f.id)} />`)}</section>`}
     ${local.meals.length > 0 && html`<section class="group"><h3 class="group-title">Saved meals</h3>
       ${local.meals.map(m => html`<${MealRow} key=${m.id} m=${m} onOpen=${() => openMeal(m)} onQuick=${() => logSavedMeal(m, { meal, date })} />`)}</section>`}
     ${local.yours.length > 0 && html`<section class="group"><h3 class="group-title">Your foods</h3>
-      ${local.yours.map(f => html`<${FoodRow} key=${f.id} food=${f} onOpen=${() => open(f)} onQuick=${() => quickAdd(f)} />`)}</section>`}`;
+      ${local.yours.map(f => html`<${FoodRow} key=${f.id} food=${f} onOpen=${() => open(f)} onQuick=${() => quickAdd(f)} added=${addedIds.has(f.id)} />`)}</section>`}`;
 
-  return html`<${Sheet} title=${prettyDate(date) === 'Today' ? 'Add food' : `Add food · ${prettyDate(date)}`} full className="add-sheet">
+  // Adding several foods in a row: a running total and a Done button.
+  const footer = added.length > 0 && html`<button class="btn primary grow" onClick=${closeAllSheets}>Done <span class="btn-sub">${added.length} added · ${fmtInt(addedKcal)} kcal</span></button>`;
+
+  return html`<${Sheet} title=${prettyDate(date) === 'Today' ? 'Add food' : `Add food · ${prettyDate(date)}`} full className="add-sheet" footer=${footer}>
     <form class="searchbar" onSubmit=${search} role="search">
       <${Icon} n="search" size=${20} />
       <input type="search" placeholder="Search foods, brands, saved meals" value=${q} enterkeyhint="search"
@@ -141,8 +169,8 @@ export function AddSheet({ meal: m0, date: d0 }) {
     ` : html`
       ${meals.length > 0 && html`<section class="group"><h3 class="group-title">Saved meals</h3>
         ${meals.slice(0, 6).map(m => html`<${MealRow} key=${m.id} m=${m} onOpen=${() => openMeal(m)} onQuick=${() => logSavedMeal(m, { meal, date })} />`)}</section>`}
-      ${recents.length ? html`<section class="group"><h3 class="group-title">Recent <span class="muted">· tap + to add your usual amount</span></h3>
-          ${recents.map(f => html`<${FoodRow} key=${f.id} food=${f} onOpen=${() => open(f)} onQuick=${() => quickAdd(f)} />`)}
+      ${recents.length ? html`<section class="group"><h3 class="group-title">For ${mealLabel(meal).toLowerCase()} <span class="muted">· tap + to add your usual amount</span></h3>
+          ${recents.map(f => html`<${FoodRow} key=${f.id} food=${f} onOpen=${() => open(f)} onQuick=${() => quickAdd(f)} added=${addedIds.has(f.id)} />`)}
         </section>`
         : !meals.length && html`<div class="empty">
           <p><b>Scan a barcode</b> for packaged food, <b>search</b> basics like “apple” or “chicken breast”, or snap a <b>photo</b> of a home-cooked plate.</p>

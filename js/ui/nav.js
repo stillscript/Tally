@@ -57,11 +57,16 @@ export function goTo(tab, sheet, props = {}) {
   } else go();
 }
 
+// Closed sheets stay on screen briefly so they can slide away (see .sheet-wrap.closing).
+let closingTimer;
 window.addEventListener('popstate', e => {
   const n = e.state?.sid === SID ? e.state.sheet : 0;
   if (S.ui.sheets.length > n) {
+    S.ui.closing = [...(S.ui.closing || []), ...S.ui.sheets.slice(n)];
     S.ui.sheets = S.ui.sheets.slice(0, n);
     emit();
+    clearTimeout(closingTimer);
+    closingTimer = setTimeout(() => { S.ui.closing = []; emit(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200);
   }
 });
 

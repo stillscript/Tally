@@ -7,6 +7,7 @@ import { setAppearance } from './theme.js';
 const DEFAULT_SETTINGS = {
   units: 'imperial', usdaKey: '', region: 'united-states', tips: true,
   theme: 'green', appearance: 'system', keepUpright: true, scanFeedback: true,
+  zeroDrinkLimit: 2, // diet / zero-sugar drinks a day, in 12 oz cans (0 = don't track)
   // AI: the one service you chose, a key per service (only on this device), and an optional model choice per service.
   aiProvider: '', aiKeys: {}, aiModels: {},
 };
@@ -35,6 +36,7 @@ export const S = {
   altCache: {},
   meals: [], // saved meals: { id, name, items: [entry-like], createdAt, usedAt }
   foods: new Map(),
+  foodsVersion: 0, // bumps whenever a food is added or changed (the Map itself is mutated)
   byBarcode: new Map(),
   entries: [],
   weights: [],
@@ -45,9 +47,9 @@ export const S = {
 const subs = new Set();
 let version = 0;
 let byDate = null;
+let byDateFrom = null; // the entries array the grouping was built from
 export function emit() {
   version++;
-  byDate = null;
   subs.forEach(fn => fn(version));
 }
 export function useStore() {
@@ -62,7 +64,8 @@ export function useStore() {
 
 // ---- derived ----
 export function entriesByDate() {
-  if (!byDate) {
+  if (!byDate || byDateFrom !== S.entries) {
+    byDateFrom = S.entries;
     byDate = new Map();
     for (const e of S.entries) {
       let list = byDate.get(e.date);
@@ -75,7 +78,7 @@ export function entriesByDate() {
 }
 export const entriesFor = date => entriesByDate().get(date) || [];
 
-export const NUTRIENT_KEYS = ['kcal', 'p', 'c', 'f', 'fiber', 'sugar', 'addedSugar', 'satFat', 'sodium'];
+export const NUTRIENT_KEYS = ['kcal', 'p', 'c', 'f', 'fiber', 'sugar', 'addedSugar', 'satFat', 'sodium', 'caffeine'];
 export function sumN(list) {
   const t = {};
   for (const k of NUTRIENT_KEYS) t[k] = 0;
@@ -124,6 +127,7 @@ async function remove(store, key) {
 }
 
 function indexFood(f) {
+  S.foodsVersion++;
   S.foods.set(f.id, f);
   if (f.barcode) S.byBarcode.set(f.barcode, f.id);
 }
@@ -306,7 +310,7 @@ export async function eraseAll() {
     profile: null, settings: { ...DEFAULT_SETTINGS }, meta: freshMeta(), altCache: {}, meals: [],
     foods: new Map(), byBarcode: new Map(), entries: [], weights: [],
   });
-  S.ui = { tab: 'today', date: todayKey(), sheets: [], toast: null };
+  S.ui = { ...S.ui, tab: 'today', date: todayKey(), toast: null };
   syncAppearance();
   emit();
 }

@@ -58,6 +58,7 @@ export function nutrientGuides(kcal) {
     { key: 'addedSugar', label: 'Added sugars', unit: 'g', kind: 'limit', target: Math.round((0.1 * kcal) / 4), why: 'Under 10% of calories.' },
     { key: 'satFat', label: 'Saturated fat', unit: 'g', kind: 'limit', target: Math.round((0.1 * kcal) / 9), why: 'Under 10% of calories.' },
     { key: 'sodium', label: 'Sodium', unit: 'mg', kind: 'limit', target: 2300, why: 'Under 2,300 mg. Salty days also show up as water weight on the scale.' },
+    { key: 'caffeine', label: 'Caffeine', unit: 'mg', kind: 'limit', target: 400, why: 'Under 400 mg (FDA). Keep it 6+ hours before bed: short sleep makes fat loss harder.' },
   ];
 }
 

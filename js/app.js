@@ -4,6 +4,7 @@ import { S, useStore, init, emit, toast, saveMeta } from './store.js';
 import { installCelebrations } from './ui/celebrate.js';
 import { preloadScanner } from './scanner.js';
 import { installUpright } from './upright.js';
+import { backfillCaffeine } from './drinks.js';
 import './feedback.js';
 import { Today } from './ui/today.js';
 import { Progress } from './ui/progress.js';
@@ -71,6 +72,15 @@ function App() {
   useEffect(() => {
     if (S.profile) setTimeout(preloadScanner, 1500);
   }, [!!S.profile]);
+  // Home Screen shortcuts open straight into scanning, search or quick add.
+  useEffect(() => {
+    if (!S.ready || !S.profile) return;
+    const action = new URLSearchParams(location.search).get('do');
+    if (!action) return;
+    history.replaceState(null, '', location.pathname);
+    const sheet = { scan: 'scanner', add: 'add', quick: 'quick' }[action];
+    if (sheet) openSheet(sheet, { meal: mealForTime(), date: todayKey() });
+  }, [S.ready, !!S.profile]);
 
   if (!S.ready) return html`<div class="splash"><img src="icons/icon.svg" alt="" width="64" height="64" /></div>`;
   // Opened in a browser tab: explain Home Screen install first (once; Settings can show it again).
@@ -91,7 +101,10 @@ function App() {
 }
 
 installCelebrations();
-init().then(installUpright);
+init().then(() => {
+  installUpright();
+  backfillCaffeine();
+});
 render(html`<${App} />`, document.getElementById('app'));
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {

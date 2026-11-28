@@ -2,6 +2,30 @@
 // and bump the number in version.js to match.
 export const CHANGELOG = [
   {
+    version: '3.2', date: '2026-11-27',
+    items: [
+      'Food icons: every food now has a small picture, matched from its name, on Today, in search and on the food screen.',
+      'Cleaner names: “Oatmeal, cooked with water” reads as Oatmeal, with “cooked with water” underneath.',
+      'A calmer Today: meals sit together in one card, each showing its protein. For lifters it’s highlighted once a meal reaches about 0.4 g per kg of goal weight, the amount that spreads protein well. Reminders show one at a time, and the weight and drink chips share a row.',
+      'Faster logging: Add suggests what you usually have at the meal you picked, and tapping + on several foods in a row adds them all, with a running total and a Done button. Searching clears after each add so you can type the next one.',
+      'Long-press the Tally icon on Android for Scan, Search or Quick add.',
+      'Sheets slide away when closed, and tabs fade in.',
+      'Undo after Quick add and “Same as yesterday?”.',
+      'Salmon, trout and eggs no longer get “fat-heavy” notes: their fat is mostly the healthy kind and they’re packed with protein.',
+      'Fixes: a quick double tap can’t log something twice; after erasing data, the close button works on the first tap; past days show that day’s weight trend; “Last 7 days” on Progress only shows with a recent weigh-in; celebration messages stay readable when your phone reduces motion; bigger tap targets throughout.',
+    ],
+  },
+  {
+    version: '3.1', date: '2026-11-27',
+    items: [
+      'Zero-sugar drinks now count. Diet and zero-sugar sodas (Coke Zero, Diet Coke and friends), sugar-free energy and sports drinks have a daily limit: 2 cans unless you change it in Settings → Preferences. Today shows where you stand, like “2 of 2”.',
+      'Logging one tells you the count. At your limit it says that’s the last one, and over it you get a short reason to switch, like sparkling water for the same fizz.',
+      'Caffeine tracking: Coke Zero 34 mg, Diet Coke 46 mg, plus coffee and tea. Today’s nutrient panel shows caffeine against the 400 mg daily guideline, and a caffeinated drink late in the day gets a sleep reminder.',
+      'Tap the drink count to see why a limit makes sense even at zero calories (caffeine and sleep, teeth, cravings, the WHO’s advice), with sources.',
+      'Your week flags weeks with several days over the drink limit, and the log you share with your AI includes drinks and caffeine.',
+    ],
+  },
+  {
     version: '3.0', date: '2026-10-20',
     items: [
       'Choose your AI: Claude, ChatGPT, Gemini or Grok, with your own API key. Tally uses only the one you pick, and every feature works the same on each. Switch any time in Settings → AI assistant. Your Claude key carried over automatically.',

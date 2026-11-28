@@ -8,10 +8,11 @@ import { exportBackup, backupLabel, backupOverdue } from './backup.js';
 import { previewCelebration } from './celebrate.js';
 import { isStandalone, showInstallAgain } from './install.js';
 import { verifyUsdaKey, hasUsdaKey } from '../sources.js';
-import { Sheet, Seg, Field, NumField, Note } from './common.js';
+import { Sheet, Seg, Field, NumField, Note, once } from './common.js';
 import { applyUpright } from '../upright.js';
+import { LIMIT_OPTIONS } from './drinks.js';
 import { Icon } from './icons.js';
-import { openSheet, closeSheet } from './nav.js';
+import { openSheet, closeSheet, closeAllSheets } from './nav.js';
 import { AboutYou, GoalFields, draftFromProfile, validate, heightCm } from './profile-form.js';
 import { fmtInt, fmtW, wUnit, num, fromDisplayWeight } from '../util.js';
 
@@ -120,6 +121,10 @@ export function PreferencesSheet() {
       </div>
       <span class="field-hint">Confetti when you hit your protein or fiber goal, a sparkle for protein-packed foods. Holidays get their own look.</span>
     </div>
+    <div class="field"><span class="field-label">Zero-sugar drinks a day</span>
+      <${Seg} label="Zero-sugar drinks a day" value=${s.zeroDrinkLimit ?? 2} onChange=${v => saveSettings({ zeroDrinkLimit: v })} options=${LIMIT_OPTIONS} />
+      <span class="field-hint">Diet and zero-sugar sodas have no calories, so Tally counts them against a daily limit instead, in 12 oz cans. <button class="link" onClick=${() => openSheet('zero-drinks')}>Why?</button></span>
+    </div>
     <div class="field"><span class="field-label">Scan sound & flash</span>
       <${Seg} label="Scan sound and flash" value=${s.scanFeedback === false ? 'off' : 'on'} onChange=${v => saveSettings({ scanFeedback: v === 'on' })} options=${ON_OFF} />
       <span class="field-hint">A soft tick and a green flash the moment a barcode is read. The tick follows your phone’s silent switch.</span>
@@ -190,6 +195,7 @@ export function DataSheet() {
   }
   async function doErase() {
     if (!confirm('Erase all of your Tally data on this device? This can’t be undone.')) return;
+    closeAllSheets();
     await eraseAll();
   }
   return html`<${Sheet} title="Your data">
@@ -233,7 +239,7 @@ export function ProfileSheet() {
     toast('Profile updated');
     closeSheet();
   }
-  return html`<${Sheet} title="Goal & profile" footer=${html`<button class="btn primary grow" onClick=${save}>Save</button>`}>
+  return html`<${Sheet} title="Goal & profile" footer=${html`<button class="btn primary grow" onClick=${() => once(save)}>Save</button>`}>
     <${AboutYou} d=${d} set=${setD} />
     <${GoalFields} d=${d} set=${setD} currentKg=${kg} />
   <//>`;
@@ -268,7 +274,7 @@ export function TargetsSheet() {
 
   return html`<${Sheet} title="Daily targets" footer=${html`
       <button class="btn" onClick=${reset}>Use recommended</button>
-      <button class="btn primary grow" onClick=${save}>Save</button>`}>
+      <button class="btn primary grow" onClick=${() => once(save)}>Save</button>`}>
     <${NumField} label="Calories" value=${t.kcal} onInput=${set('kcal')} suffix="kcal" />
     <div class="grid3">
       <${NumField} label="Protein" value=${t.protein} onInput=${set('protein')} suffix="g" />

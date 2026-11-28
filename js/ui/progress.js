@@ -20,7 +20,9 @@ export function Progress() {
   const all = useMemo(() => weightSeries(), [S.weights]);
   const series = range === 'all' ? all : all.filter(s => s.date >= addDays(today, -(Number(range) - 1)));
   const trendNow = latestTrendKg();
-  const weekAgo = all.find(s => s.date === addDays(all[all.length - 1]?.date || today, -7));
+  const lastDate = all[all.length - 1]?.date;
+  // Only meaningful when the latest weigh-in is from this past week.
+  const weekAgo = lastDate && lastDate >= addDays(today, -7) ? all.find(s => s.date === addDays(lastDate, -7)) : null;
   const change7 = weekAgo ? trendNow - weekAgo.trend : null;
   const proj = projection();
 

@@ -166,13 +166,13 @@ b { font-weight: 650; }
 .btn.grow { flex: 1; }
 .btn-sub { font-weight: 500; opacity: .8; font-size: 14px; }
 .row-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 6px; }
-.link { color: var(--accent); font-weight: 600; font-size: 14px; padding: 2px 0; }
+.link { color: var(--accent); font-weight: 600; font-size: 14px; padding: 8px 0; margin: -6px 0; }
 .icon-btn {
   display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
   color: var(--text-2); flex: none;
 }
 .icon-btn:active { background: var(--surface-2); }
-.icon-btn.small { width: 30px; height: 30px; }
+.icon-btn.small { width: 36px; height: 36px; }
 .icon-spacer { width: 40px; }
 
 .input {
@@ -216,7 +216,7 @@ select.input {
 .stepper { display: flex; align-items: center; border-radius: 14px; background: var(--surface-2); padding: 3px; }
 .stepper button { width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center; color: var(--text); }
 .stepper button:active { background: var(--surface); }
-.stepper input { width: 64px; text-align: center; border: 0; background: transparent; font-size: 18px; font-weight: 650; padding: 0; min-height: 42px; }
+.stepper input { width: 76px; text-align: center; border: 0; background: transparent; font-size: 18px; font-weight: 650; padding: 0; min-height: 42px; }
 .stepper input:focus { outline: none; }
 
 .note {
@@ -287,7 +287,9 @@ select.input {
 .checkin-card span { flex: 1; display: grid; color: var(--text); }
 .checkin-card small { color: var(--text-2); font-size: 13px; }
 
-.meal { padding: 6px 0 4px; }
+.meal { padding: 4px 0 2px; }
+.meals { padding: 0; overflow: hidden; }
+.meal + .meal { border-top: 1px solid var(--line); }
 .meal-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 16px; }
 .meal-head h3 { font-size: 16px; font-weight: 700; flex: 1; }
 .meal-kcal { font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
@@ -339,13 +341,13 @@ textarea.input { resize: vertical; min-height: 64px; font: inherit; line-height:
 .ai-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); }
 .ai-item:first-child { border-top: 0; }
 .ai-item.off { opacity: .45; }
-.ai-check { width: 26px; height: 26px; border-radius: 8px; border: 1.5px solid var(--line); display: grid; place-items: center; flex: none; color: var(--accent-ink); }
+.ai-check { width: 30px; height: 30px; border-radius: 8px; border: 1.5px solid var(--line); display: grid; place-items: center; flex: none; color: var(--accent-ink); }
 .ai-item:not(.off) .ai-check { background: var(--accent); border-color: var(--accent); }
 .ai-main { flex: 1; min-width: 0; display: grid; font-size: 14px; }
 .ai-main b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.25; }
 .ai-main small { color: var(--text-2); font-size: 12px; }
 .ai-grams { display: flex; align-items: center; gap: 2px; font-size: 13px; font-variant-numeric: tabular-nums; }
-.ai-grams button { width: 28px; height: 28px; border-radius: 8px; background: var(--surface-2); font-weight: 700; }
+.ai-grams button { width: 34px; height: 34px; border-radius: 8px; background: var(--surface-2); font-weight: 700; }
 .ai-grams span { min-width: 46px; text-align: center; }
 .ai-kcal { min-width: 40px; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
 .badge.conf-high, .badge.basis-official { background: var(--good-soft); color: var(--good); }
@@ -461,7 +463,7 @@ textarea.input { resize: vertical; min-height: 64px; font: inherit; line-height:
 .searchbar {
   display: flex; align-items: center; gap: 10px; padding: 0 14px; min-height: 50px;
   border-radius: 14px; background: var(--surface); border: 1px solid var(--line); color: var(--text-3);
-  position: sticky; top: 0; z-index: 2;
+  position: sticky; top: 0; z-index: 2; box-shadow: 0 -10px 0 var(--bg);
 }
 .searchbar input { flex: 1; border: 0; background: transparent; min-height: 48px; font-size: 16px; color: var(--text); }
 .searchbar input:focus { outline: none; }
@@ -601,7 +603,11 @@ textarea.input { resize: vertical; min-height: 64px; font: inherit; line-height:
 @keyframes toast { from { transform: translate(-50%, 12px); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  /* Keep what carries meaning: loading spinners turn slowly, celebration messages stay readable. */
+  .spinner { animation: spin 1.6s linear infinite !important; }
+  .cheer { animation: none !important; transform: translateX(-50%); }
+  .row-skel { animation: none !important; }
 }
 
 /* ---------- voice ---------- */
@@ -797,3 +803,43 @@ html.upright-r #app { transform: translateX(100vw) rotate(90deg); --safe-top: en
 html.upright-l .scanner video, html.upright-r .scanner video { inset: auto; top: 50%; left: 50%; width: 100vw; height: 100vh; }
 html.upright-l .scanner video { transform: translate(-50%, -50%) rotate(90deg); }
 html.upright-r .scanner video { transform: translate(-50%, -50%) rotate(-90deg); }
+
+/* ---------- zero-sugar drinks ---------- */
+.pills { flex-wrap: wrap; }
+.drinks-pill.at { color: var(--text); }
+.drinks-pill.over { background: var(--warn-soft); color: var(--warn); }
+.drinks-pill.over b { color: var(--warn); }
+.drinks-today { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+.drinks-today > div { display: grid; padding: 12px; border-radius: 14px; background: var(--surface-2); }
+.dt-num { color: var(--text-2); font-weight: 600; }
+.dt-num b { color: var(--text); font-size: 26px; font-weight: 780; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.drinks-today small { color: var(--text-2); font-size: 12.5px; margin-top: 2px; }
+.drinks-today .over { background: var(--warn-soft); }
+.drinks-today .over .dt-num, .drinks-today .over .dt-num b { color: var(--warn); }
+.drinks-h { font-size: 15.5px; font-weight: 700; margin: 6px 2px 8px; }
+.drinks-why { margin: 0 0 14px; padding-left: 18px; display: grid; gap: 8px; font-size: 14.5px; line-height: 1.45; }
+.drinks-why b { font-weight: 650; }
+.drinks-sources { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; }
+.drinks-sources a { color: var(--accent); }
+.field-hint .link { font-size: inherit; }
+
+/* ---------- motion ---------- */
+.sheet-layer.closing { pointer-events: none; }
+.sheet-layer.closing .sheet-wrap { animation: fadeOut .2s ease-in forwards; }
+.sheet-layer.closing .sheet { animation: down .2s cubic-bezier(.4, 0, 1, 1) forwards; }
+@keyframes fadeOut { to { opacity: 0; } }
+@keyframes down { to { transform: translateY(60px); opacity: 0; } }
+main.screen > * { animation: tabIn .18s ease-out; }
+@keyframes tabIn { from { opacity: 0; transform: translateY(4px); } }
+.sheet-layer.closing .scanner { animation: fadeOut .2s ease-in forwards; }
+
+/* ---------- food tiles ---------- */
+.food-ico { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--surface-2); font-size: 20px; line-height: 1; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.food-ico.big { width: 64px; height: 64px; border-radius: 18px; font-size: 34px; }
+.entry .food-ico { margin-left: -2px; }
+.row .food-ico { margin-right: 2px; }
+.meal-p { font-variant-numeric: tabular-nums; }
+.meal-p.good { color: var(--protein-text); font-weight: 650; }
+.meal-head .icon-btn:not(.add) { color: var(--text-3); width: 38px; height: 38px; }
+.row-add.done { background: var(--accent); color: var(--accent-ink); }

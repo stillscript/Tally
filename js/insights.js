@@ -6,6 +6,7 @@
 import { S, saveMeta, entriesFor, sumN, logCounts } from './store.js';
 import { fetchCategoryProducts } from './sources.js';
 import { isLoggedDay } from './goals.js';
+import { cansIn, zeroDrinkLimit, fmtCans } from './drinks.js';
 import { todayKey, addDays, daysBetween, parseKey, fmtG, fmtInt, pct, ordinal, hash, mean } from './util.js';
 
 const DV = { satFat: 20, sodium: 2300, addedSugar: 50, fiber: 28 };
@@ -30,7 +31,10 @@ function context({ food, n, date, totals, targets }) {
 const RULES = {
   fat: {
     tone: 'warn',
-    test: x => (x.n.f >= 12 && x.fatShare >= 0.5 ? 2 + x.n.f / Math.max(8, x.remFat) : null),
+    test: x => {
+      const healthyProtein = x.pDensity >= 8 && x.food.per100.satFat != null && x.n.satFat <= 0.35 * x.n.f;
+      return x.n.f >= 12 && x.fatShare >= 0.5 && !healthyProtein ? 2 + x.n.f / Math.max(8, x.remFat) : null;
+    },
     lines: x => [
       x.remFat > 0
         ? `${fmtG(x.n.f)} g of fat — about ${pct(Math.min(x.n.f / x.remFat, 9.99))} of the fat you have left today.`
@@ -257,6 +261,14 @@ export function weeklyPatterns(start, end) {
       fatKcal += e.n.f * 9;
       if (e.meal === 'snacks') snackKcal += e.n.kcal;
     }
+  }
+  // Zero-sugar drinks over your limit come first: they never show up in the calorie numbers.
+  const limit = zeroDrinkLimit();
+  if (limit) {
+    const cans = days.map(o => o.list.reduce((s, e) => s + cansIn(e), 0));
+    const over = cans.filter(c => c > limit + 0.05).length;
+    const avg = mean(cans);
+    if (over >= 2) out.push({ tone: 'warn', text: `Zero-sugar drinks went over your limit of ${limit} on ${over} of ${days.length} days (about ${fmtCans(avg)} a day).` });
   }
   const [topName, topKcal] = [...byName.entries()].sort((a, b) => b[1] - a[1])[0] || [];
   if (topName && topKcal / total >= 0.12) {

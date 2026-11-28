@@ -1,7 +1,7 @@
 import { html, useState } from '../preact.js';
 import { S, entriesFor, addEntries, saveMealTemplate, updateMealTemplate, deleteMealTemplate, deleteEntry, toast } from '../store.js';
 import { amountText } from '../sources.js';
-import { Sheet, MealPicker, Seg, Field } from './common.js';
+import { Sheet, MealPicker, Seg, Field, once } from './common.js';
 import { Icon } from './icons.js';
 import { closeSheet, closeAllSheets } from './nav.js';
 import { fmtInt, fmtG, mealLabel, mealForTime, round } from '../util.js';
@@ -43,7 +43,7 @@ export function SaveMealSheet({ date, meal }) {
     toast('Saved — find it under Search → Saved meals');
     closeSheet();
   }
-  return html`<${Sheet} title="Save as a meal" footer=${html`<button class="btn primary grow" onClick=${save}>Save meal</button>`}>
+  return html`<${Sheet} title="Save as a meal" footer=${html`<button class="btn primary grow" onClick=${() => once(save)}>Save meal</button>`}>
     <${Field} label="Name"><input class="input" value=${name} onInput=${e => setName(e.currentTarget.value)} /><//>
     <${ItemList} items=${items} />
     <p class="muted small">Next time, add all of this in one tap, scaled up or down if you like.</p>
@@ -75,7 +75,7 @@ export function MealTemplateSheet({ id, meal: m0, date: d0 }) {
 
   return html`<${Sheet} title="Saved meal" footer=${html`
       <button class="btn danger" onClick=${remove} aria-label="Delete saved meal"><${Icon} n="trash" /></button>
-      <button class="btn primary grow" onClick=${add}>Add to ${mealLabel(meal)} <span class="btn-sub">${fmtInt(total(items).kcal)} kcal</span></button>`}>
+      <button class="btn primary grow" onClick=${() => once(add)}>Add to ${mealLabel(meal)} <span class="btn-sub">${fmtInt(total(items).kcal)} kcal</span></button>`}>
     <${Field} label="Name"><input class="input" value=${name} onInput=${e => setName(e.currentTarget.value)} /><//>
     <${Field} label="Portion">
       <${Seg} small label="Portion" value=${factor} onChange=${setFactor}

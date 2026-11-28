@@ -4,7 +4,7 @@ import { normalizeBarcode } from '../barcode.js';
 import { assessQuality } from '../sources.js';
 import { hasAiKey, aiName, readLabel } from '../ai.js';
 import { prepareImage } from './ai.js';
-import { Sheet, NumField, Field, Seg, Note } from './common.js';
+import { Sheet, NumField, Field, Seg, Note, once } from './common.js';
 import { Icon } from './icons.js';
 import { closeSheet, replaceSheet } from './nav.js';
 import { num, round, uid, fmtInt } from '../util.js';
@@ -101,13 +101,13 @@ export function LabelSheet({ food, barcode, meal, date, then = 'back', fromScan,
       conflict: null,
       last: { qty: 1, unit: 's0' },
     });
-    toast('Saved — this barcode will use your numbers from now on');
+    toast(saved.barcode ? 'Saved. This barcode will use your numbers from now on' : 'Saved to your foods');
     if (then === 'food') replaceSheet('food', { food: saved, meal, date, fromScan });
     else closeSheet();
   }
 
   return html`<${Sheet} title=${food ? 'Correct from label' : 'Enter from label'}
-      footer=${html`<button class="btn primary grow" onClick=${save}>Save food</button>`}>
+      footer=${html`<button class="btn primary grow" onClick=${() => once(save)}>Save food</button>`}>
     ${hasAiKey() && html`<input ref=${cam} type="file" accept="image/*" capture="environment" hidden onChange=${pickPhoto} />
       <button class="btn block label-read" onClick=${() => cam.current.click()} disabled=${reading}>
         ${reading ? html`<span class="spinner small"></span> ${aiName()} is reading the label…` : html`<${Icon} n="camera" /> Snap the label, ${aiName()} fills it in`}</button>`}

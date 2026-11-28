@@ -1,6 +1,6 @@
 import { html, useState } from '../preact.js';
 import { S, addEntry, updateEntry, deleteEntry, restoreEntry, toast } from '../store.js';
-import { Sheet, MealPicker, NumField, Field } from './common.js';
+import { Sheet, MealPicker, NumField, Field, once } from './common.js';
 import { Icon } from './icons.js';
 import { closeSheet, closeAllSheets } from './nav.js';
 import { EntryActions } from './entry-actions.js';
@@ -26,10 +26,10 @@ export function QuickAddSheet({ meal: m0, date: d0, entry }) {
       toast('Saved');
       closeSheet();
     } else {
-      await addEntry(payload);
+      const made = await addEntry(payload);
       S.ui.date = date;
       S.ui.tab = 'today';
-      toast(`Added to ${mealLabel(meal)} · ${fmtInt(k)} kcal`);
+      toast(`Added to ${mealLabel(meal)} · ${fmtInt(k)} kcal`, { label: 'Undo', fn: () => deleteEntry(made.id) });
       closeAllSheets();
     }
   }
@@ -41,7 +41,7 @@ export function QuickAddSheet({ meal: m0, date: d0, entry }) {
 
   return html`<${Sheet} title=${entry ? 'Edit quick add' : 'Quick add'} footer=${html`
       ${entry && html`<button class="btn danger" onClick=${remove} aria-label="Remove"><${Icon} n="trash" /></button>`}
-      <button class="btn primary grow" onClick=${save}>${entry ? 'Save changes' : `Add to ${mealLabel(meal)}`}</button>`}>
+      <button class="btn primary grow" onClick=${() => once(save)}>${entry ? 'Save changes' : `Add to ${mealLabel(meal)}`}</button>`}>
     <${Field} label="Name (optional)">
       <input class="input" value=${name} placeholder="e.g. Chipotle bowl" onInput=${e => setName(e.currentTarget.value)} />
     <//>

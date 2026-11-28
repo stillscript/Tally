@@ -9,6 +9,7 @@
 // borrow categories/images from Open Food Facts, and flag when the two disagree.
 import { S, saveAltCache } from './store.js';
 import { providerById } from './ai.js';
+import { withCaffeine } from './drinks.js';
 import { normalizeBarcode } from './barcode.js';
 import { niceCase, round, fmtQty, G_PER_OZ, ML_PER_FLOZ } from './util.js';
 
@@ -80,7 +81,7 @@ async function getJSONOnce(url, ms) {
 }
 
 // ---------- nutrient helpers ----------
-const EMPTY = { kcal: null, p: null, c: null, f: null, fiber: null, sugar: null, addedSugar: null, satFat: null, sodium: null };
+const EMPTY = { kcal: null, p: null, c: null, f: null, fiber: null, sugar: null, addedSugar: null, satFat: null, sodium: null, caffeine: null };
 export const hasCore = n => !!n && [n.kcal, n.p, n.c, n.f].every(v => v != null && Number.isFinite(v));
 
 function fillKcal(n) {
@@ -182,7 +183,7 @@ function withPackage(servings, pkg, base, name) {
 // ---------- USDA ----------
 const NUT = {
   kcal: [1008, 2048, 2047], p: [1003], c: [1005], f: [1004], fiber: [1079],
-  sugar: [2000, 1063], addedSugar: [1235], satFat: [1258], sodium: [1093],
+  sugar: [2000, 1063], addedSugar: [1235], satFat: [1258], sodium: [1093], caffeine: [1057],
 };
 function usdaNutrients(list) {
   const by = new Map();
@@ -303,6 +304,7 @@ function parseOff(p) {
     p: v('proteins_100g'), c: v('carbohydrates_100g'), f: v('fat_100g'),
     fiber: v('fiber_100g'), sugar: v('sugars_100g'), addedSugar: v('added-sugars_100g'),
     satFat: v('saturated-fat_100g'), sodium,
+    caffeine: v('caffeine_100g') != null ? v('caffeine_100g') * 1000 : null, // stored in g
   };
   const sq = Number(p.serving_quantity) || null;
   // Some products only have per-serving numbers; scale them to 100 g.
@@ -313,6 +315,7 @@ function parseOff(p) {
       kcal: s('energy-kcal'), p: s('proteins'), c: s('carbohydrates'), f: s('fat'), fiber: s('fiber'),
       sugar: s('sugars'), addedSugar: s('added-sugars'), satFat: s('saturated-fat'),
       sodium: s('sodium') != null ? s('sodium') * 1000 : null,
+      caffeine: s('caffeine') != null ? s('caffeine') * 1000 : null,
     };
   }
   fillKcal(per100);
@@ -385,7 +388,7 @@ export async function lookupBarcode(raw, format) {
   if (!n) return { food: null, n: null, errors: { invalid: true } };
 
   const local = S.foods.get(S.byBarcode.get(n.gtin14));
-  if (local) return { food: local, n, errors: {}, from: 'local' };
+  if (local) return { food: withCaffeine(local), n, errors: {}, from: 'local' };
   if (session.has(n.gtin14)) return session.get(n.gtin14);
 
   const [u, o] = await Promise.allSettled([usdaByBarcode(n), offByBarcode(n)]);
@@ -402,6 +405,7 @@ export async function lookupBarcode(raw, format) {
       food.nova = off.nova;
       food.image = off.image;
       if (!food.servings.length && off.servings.length && off.base === food.base) food.servings = off.servings;
+      if (food.per100.caffeine == null && off.per100.caffeine != null && off.base === food.base) food.per100.caffeine = off.per100.caffeine;
       if (hasCore(off.per100) && off.base === food.base) {
         const a = usda.per100.kcal, b = off.per100.kcal;
         if (Math.abs(a - b) > Math.max(15, 0.15 * Math.max(a, b))) food.conflict = { source: 'Open Food Facts', kcal100: b };
@@ -420,6 +424,7 @@ export async function lookupBarcode(raw, format) {
   if (food) {
     food.barcode = n.gtin14;
     food.id = 'bc:' + n.gtin14;
+    food = withCaffeine(food);
   }
   const res = { food, n, errors, from: 'remote' };
   if (food) session.set(n.gtin14, res);

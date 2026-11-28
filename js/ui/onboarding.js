@@ -2,6 +2,7 @@ import { html, useState } from '../preact.js';
 import { S, saveProfile, saveSettings, setWeight, toast } from '../store.js';
 import { formulaTdee, computeTargets, paceOf } from '../goals.js';
 import { AboutYou, GoalFields, draftFromProfile, validate, heightCm } from './profile-form.js';
+import { once } from './common.js';
 import { fmtInt, num, todayKey, addDays, parseKey, round, toDisplayWeight, fromDisplayWeight, wUnit, KCAL_PER_KG } from '../util.js';
 
 export function Onboarding() {
@@ -105,6 +106,6 @@ export function Onboarding() {
     </ul>
     ${targets.floored && html`<p class="note warn">Calories are held at a safe minimum, so progress will be a bit slower than the ${paceOf(profile).label.toLowerCase()} pace.</p>`}
     <div class="onboard-nav"><button class="btn" onClick=${() => setStep(2)}>Back</button>
-      <button class="btn primary grow big" onClick=${finish}>Start tracking</button></div>
+      <button class="btn primary grow big" onClick=${() => once(finish)}>Start tracking</button></div>
   </div>`;
 }

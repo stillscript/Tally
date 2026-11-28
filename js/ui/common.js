@@ -2,6 +2,22 @@ import { html } from '../preact.js';
 import { Icon } from './icons.js';
 import { closeSheet } from './nav.js';
 import { MEALS, fmtInt, num, round, fmtQty } from '../util.js';
+import { foodIcon } from '../foodicon.js';
+
+// A soft square with the food's emoji (see js/foodicon.js).
+export const FoodTile = ({ food, big }) => html`<span class=${'food-ico' + (big ? ' big' : '')} aria-hidden="true">${foodIcon(food)}</span>`;
+
+// Save and Add buttons run their action once at a time, so a quick double tap can't log something twice.
+let running = false;
+export async function once(fn, ...args) {
+  if (running) return;
+  running = true;
+  try {
+    return await fn(...args);
+  } finally {
+    running = false;
+  }
+}
 
 export function Sheet({ title, children, footer, full, className = '', onClose = closeSheet, headerRight }) {
   return html`<div class="sheet-wrap" onClick=${e => { if (e.target === e.currentTarget) onClose(); }}>

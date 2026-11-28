@@ -9,6 +9,7 @@ import { WeightSheet } from './weight.js';
 import { CheckInSheet } from './checkin.js';
 import { ProfileSheet, TargetsSheet, PreferencesSheet, FoodDataSheet, DataSheet } from './settings.js';
 import { AppearanceSheet } from './appearance.js';
+import { ZeroDrinksSheet } from './drinks.js';
 import { TargetsInfoSheet } from './explain.js';
 import { SaveMealSheet, MealTemplateSheet } from './meals.js';
 import { AiSetupSheet, PhotoSheet, RestaurantSheet, CoachSheet, AiEntrySheet } from './ai.js';
@@ -30,6 +31,7 @@ const SHEETS = {
   'food-data': FoodDataSheet,
   'your-data': DataSheet,
   appearance: AppearanceSheet,
+  'zero-drinks': ZeroDrinksSheet,
   'targets-info': TargetsInfoSheet,
   'save-meal': SaveMealSheet,
   'meal-template': MealTemplateSheet,
@@ -44,8 +46,9 @@ const SHEETS = {
 };
 
 export function SheetHost() {
-  return S.ui.sheets.map(s => {
+  const show = (s, closing) => {
     const C = SHEETS[s.type];
-    return C ? html`<${C} key=${s.key} ...${s.props} />` : null;
-  });
+    return C ? html`<div class=${'sheet-layer' + (closing ? ' closing' : '')} key=${s.key}><${C} ...${s.props} /></div>` : null;
+  };
+  return [...S.ui.sheets.map(s => show(s, false)), ...(S.ui.closing || []).map(s => show(s, true))];
 }

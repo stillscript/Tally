@@ -3,6 +3,7 @@
 import { S, entriesFor, sumN } from './store.js';
 import { weightSeries, latestTrendKg, paceOf, lifts, ACTIVITY } from './goals.js';
 import { weekSummary } from './week.js';
+import { cansIn, caffeineOn, zeroDrinkLimit, fmtCans } from './drinks.js';
 import { todayKey, addDays, parseKey, fmtInt, fmtG, toDisplayWeight, wUnit, round, MEALS } from './util.js';
 
 export function dataSummary({ days = 28, detailDays = 7 } = {}) {
@@ -28,6 +29,13 @@ export function dataSummary({ days = 28, detailDays = 7 } = {}) {
   const week = weekSummary(0);
   if (week.score != null) {
     out.push(`- Consistency score, last 7 full days: ${week.score}/100 (logged ${week.count.logged}/${week.n} days, protein hit ${week.count.protein}/${week.n}, calories within 10% ${week.count.calories}/${week.n})`);
+  }
+  const drinkDays = [...Array(7)].map((_, i) => addDays(today, -1 - i)).filter(d => entriesFor(d).length);
+  if (drinkDays.length) {
+    const cans = drinkDays.reduce((s, d) => s + entriesFor(d).reduce((x, e) => x + cansIn(e), 0), 0) / drinkDays.length;
+    const caf = drinkDays.reduce((s, d) => s + caffeineOn(d), 0) / drinkDays.length;
+    const limit = zeroDrinkLimit();
+    out.push(`- Zero-sugar drinks (diet sodas etc.), last 7 logged days: ${fmtCans(cans)} cans/day on average${limit ? ` (my limit: ${limit}/day)` : ''}; caffeine about ${fmtInt(caf)} mg/day (from foods that list it)`);
   }
   out.push('');
 

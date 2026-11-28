@@ -2,7 +2,7 @@ import { html, useState, useEffect, useRef, useMemo } from '../preact.js';
 import { S, addEntries, upsertFood, deleteEntry, toast } from '../store.js';
 import { parseSpoken, entryFor } from '../parse.js';
 import { hasAiKey, aiName, estimateText } from '../ai.js';
-import { Sheet, MealPicker } from './common.js';
+import { Sheet, MealPicker, once } from './common.js';
 import { Icon } from './icons.js';
 import { closeAllSheets } from './nav.js';
 import { logSavedMeal } from './meals.js';
@@ -105,7 +105,7 @@ export function VoiceSheet({ meal: m0, date: d0 }) {
   </div>`;
 
   return html`<${Sheet} title="Say what you ate" footer=${html`
-      <button class="btn primary grow" onClick=${add} disabled=${!count}>Add to ${mealLabel(meal)} ${count ? html`<span class="btn-sub">${count} item${count > 1 ? 's' : ''} · ${fmtInt(total)} kcal</span>` : ''}</button>`}>
+      <button class="btn primary grow" onClick=${() => once(add)} disabled=${!count}>Add to ${mealLabel(meal)} ${count ? html`<span class="btn-sub">${count} item${count > 1 ? 's' : ''} · ${fmtInt(total)} kcal</span>` : ''}</button>`}>
     ${Recognition && html`<div class="voice-mic">
       <button class=${'mic-btn' + (listening ? ' live' : '')} onClick=${listen} aria-label=${listening ? 'Stop listening' : 'Start listening'}>
         <${Icon} n="mic" size=${30} /></button>

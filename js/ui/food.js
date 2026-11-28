@@ -4,12 +4,13 @@ import {
   lookupBarcode, nutrientsFor, unitsFor, findUnit, defaultAmount, amountText, stepFor, sourceLabel, hasCore, hasUsdaKey,
 } from '../sources.js';
 import { pickInsight, renderInsight, muteFood, wantsAlternatives, findAlternatives } from '../insights.js';
-import { Sheet, MealPicker, Stepper, Note } from './common.js';
+import { Sheet, MealPicker, Stepper, Note, once, FoodTile } from './common.js';
 import { Icon } from './icons.js';
 import { openSheet, replaceSheet, closeSheet, closeAllSheets } from './nav.js';
 import { EntryActions } from './entry-actions.js';
 import { hasAiKey, aiName } from '../ai.js';
 import { SourceLinks } from './ai.js';
+import { drinkNote, withCaffeine } from '../drinks.js';
 import { fmtInt, fmtG, mealLabel, mealForTime, num, prettyDate, round } from '../util.js';
 
 // A food rebuilt from an entry if its record has gone missing.
@@ -42,7 +43,8 @@ export function FoodSheet({ food: given, barcode, format, entry, meal: givenMeal
   const [baseFood, setFood] = useState(initialFood);
   // If the food was corrected from its label while this sheet was open, show the corrected version.
   const stored = baseFood && S.foods.get(baseFood.id);
-  const food = stored && (stored.updatedAt || 0) > (baseFood.updatedAt || 0) ? stored : baseFood;
+  const latest = stored && (stored.updatedAt || 0) > (baseFood.updatedAt || 0) ? stored : baseFood;
+  const food = latest && withCaffeine(latest);
   const [status, setStatus] = useState(initialFood ? 'ready' : 'loading');
   const [errors, setErrors] = useState(null);
   const start = startAmount(entry, initialFood);
@@ -158,12 +160,14 @@ export function FoodSheet({ food: given, barcode, format, entry, meal: givenMeal
   const remaining = targets.kcal - totals.kcal - n.kcal;
   const pLeft = targets.protein - totals.p - n.p;
   const ins = !hidden && renderInsight(pick, args);
+  // Zero-sugar drinks: a count against your daily limit instead of a calorie note.
+  const drink = drinkNote({ food, grams, date, excludeId: entry?.id });
   const q = food.quality || [];
   const incomplete = !hasCore(food.per100);
   const footer = html`
     ${entry && html`<button class="btn danger" onClick=${remove} aria-label="Remove entry"><${Icon} n="trash" /></button>`}
-    ${!entry && fromScan && html`<button class="btn" onClick=${() => save(true)}>Add + scan next</button>`}
-    <button class="btn primary grow" onClick=${() => save(false)}>
+    ${!entry && fromScan && html`<button class="btn" onClick=${() => once(save, true)}>Add + scan next</button>`}
+    <button class="btn primary grow" onClick=${() => once(save, false)}>
       ${entry ? 'Save changes' : `Add to ${mealLabel(meal)}`} <span class="btn-sub">${fmtInt(n.kcal)} kcal</span>
     </button>`;
 
@@ -172,7 +176,7 @@ export function FoodSheet({ food: given, barcode, format, entry, meal: givenMeal
       onClick=${() => openSheet('label', { food, barcode: food.barcode, meal, date, then: 'back' })}><${Icon} n="edit" /></button>`}>
 
     <div class="food-head">
-      ${food.image && html`<img class="food-img" src=${food.image} alt="" loading="lazy" onError=${hideImg} />`}
+      ${food.image ? html`<img class="food-img" src=${food.image} alt="" loading="lazy" onError=${hideImg} />` : html`<${FoodTile} food=${food} big />`}
       <div class="food-titles">
         <div class="food-name">${food.name}</div>
         ${food.brand && html`<div class="food-brand">${food.brand}</div>`}
@@ -218,6 +222,12 @@ export function FoodSheet({ food: given, barcode, format, entry, meal: givenMeal
       ${pLeft > 0 ? html` · <b>${fmtInt(pLeft)} g</b> protein to go` : html` · protein target met`}
     </p>
 
+    ${drink && html`<div class=${'insight ' + drink.tone}>
+      <${Icon} n="can" size=${18} />
+      <div><p>${drink.text}</p>
+        <button class="link" onClick=${() => openSheet('zero-drinks', { date })}>Why a limit?</button></div>
+    </div>`}
+
     ${ins && html`<div class=${'insight ' + ins.tone}>
       <${Icon} n=${ins.tone === 'good' ? 'spark' : ins.tone === 'warn' ? 'alert' : 'info'} size=${18} />
       <div><p>${ins.text}</p>
@@ -244,6 +254,7 @@ export function FoodSheet({ food: given, barcode, format, entry, meal: givenMeal
         ${food.per100.addedSugar != null && html`<dt>Added sugars</dt><dd>${fmtG(n.addedSugar)} g</dd>`}
         <dt>Saturated fat</dt><dd>${fmtG(n.satFat)} g</dd>
         <dt>Sodium</dt><dd>${fmtInt(n.sodium)} mg</dd>
+        ${food.per100.caffeine != null && html`<dt>Caffeine</dt><dd>${fmtInt(n.caffeine)} mg</dd>`}
         <dt>Amount</dt><dd>${fmtG(grams)} ${food.base}</dd>
       </dl>
     </details>

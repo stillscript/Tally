@@ -1,7 +1,7 @@
 import { html, useState } from '../preact.js';
 import { S, setWeight, deleteWeight, toast } from '../store.js';
 import { latestTrendKg } from '../goals.js';
-import { Sheet, NumField, Field } from './common.js';
+import { Sheet, NumField, Field, once } from './common.js';
 import { Icon } from './icons.js';
 import { closeSheet } from './nav.js';
 import { num, round, todayKey, toDisplayWeight, fromDisplayWeight, wUnit, fmtW } from '../util.js';
@@ -29,7 +29,7 @@ export function WeightSheet({ date: d0 }) {
 
   return html`<${Sheet} title="Log weight" footer=${html`
       ${existing && html`<button class="btn danger" onClick=${remove} aria-label="Delete weigh-in"><${Icon} n="trash" /></button>`}
-      <button class="btn primary grow" onClick=${save}>Save</button>`}>
+      <button class="btn primary grow" onClick=${() => once(save)}>Save</button>`}>
     <div class="weight-input">
       <input class="input huge" inputmode="decimal" autoFocus value=${val} placeholder=${last ? fmtW(last.kg, units) : '0.0'}
         onInput=${e => setVal(e.currentTarget.value)} aria-label=${'Weight in ' + wUnit(units)} />

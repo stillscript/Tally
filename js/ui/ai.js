@@ -6,7 +6,7 @@ import {
 } from '../ai.js';
 import { sourceLabel } from '../sources.js';
 import { dataSummary } from '../summary.js';
-import { Sheet, MealPicker, Field, Note, Seg } from './common.js';
+import { Sheet, MealPicker, Field, Note, Seg, once } from './common.js';
 import { EntryActions } from './entry-actions.js';
 import { Icon } from './icons.js';
 import { openSheet, replaceSheet, closeSheet, closeAllSheets } from './nav.js';
@@ -306,7 +306,7 @@ export function PhotoSheet({ meal: m0, date: d0 }) {
 
   const footer = stage === 'review'
     ? html`<button class="btn" onClick=${() => setStage('ready')}>Back</button>
-        <button class="btn primary grow" onClick=${add}>Add to ${mealLabel(meal)} <span class="btn-sub">${fmtInt(t.kcal)} kcal</span></button>`
+        <button class="btn primary grow" onClick=${() => once(add)}>Add to ${mealLabel(meal)} <span class="btn-sub">${fmtInt(t.kcal)} kcal</span></button>`
     : stage === 'ready' ? html`<button class="btn primary grow" onClick=${run}><${Icon} n="spark" /> Estimate with ${name}</button>` : null;
 
   return html`<${Sheet} title="Meal photo" footer=${footer}>
@@ -378,7 +378,7 @@ export function RestaurantSheet({ meal: m0, date: d0 }) {
 
   const footer = stage === 'form' ? html`<button class="btn primary grow" onClick=${run}><${Icon} n="search" /> Look it up</button>`
     : stage === 'review' ? html`<button class="btn" onClick=${() => setStage('form')}>Back</button>
-        <button class="btn primary grow" onClick=${add}>Add to ${mealLabel(meal)} <span class="btn-sub">${fmtInt(t.kcal)} kcal</span></button>` : null;
+        <button class="btn primary grow" onClick=${() => once(add)}>Add to ${mealLabel(meal)} <span class="btn-sub">${fmtInt(t.kcal)} kcal</span></button>` : null;
 
   return html`<${Sheet} title="Restaurant meal" footer=${footer}>
     ${stage === 'form' && html`
@@ -458,7 +458,7 @@ export function AiEntrySheet({ entry }) {
 
   return html`<${Sheet} title="Edit meal" footer=${html`
       <button class="btn danger" onClick=${remove} aria-label="Remove entry"><${Icon} n="trash" /></button>
-      <button class="btn primary grow" onClick=${save}>Save changes <span class="btn-sub">${fmtInt(t.kcal)} kcal</span></button>`}>
+      <button class="btn primary grow" onClick=${() => once(save)}>Save changes <span class="btn-sub">${fmtInt(t.kcal)} kcal</span></button>`}>
     <${Field} label="Meal name"><input class="input" value=${name} onInput=${e => setName(e.currentTarget.value)} /><//>
     ${food && html`<div class="badges"><span class=${'badge src ' + food.source}>${sourceLabel(food)}</span>${food.brand && html`<span class="badge">${food.brand}</span>`}</div>`}
     <div class="field">
@@ -550,7 +550,7 @@ export function CoachSheet() {
 
   return html`<${Sheet} title=${`Ask ${name}`} full className="coach-sheet" footer=${html`
       <form class="coach-input" onSubmit=${e => { e.preventDefault(); ask(); }}>
-        <input class="input" value=${q} placeholder="Ask about your eating, weight or targets" onInput=${e => setQ(e.currentTarget.value)} disabled=${busy} />
+        <input class="input" value=${q} placeholder="Ask about your eating, weight or targets" onInput=${e => setQ(e.currentTarget.value)} enterkeyhint="send" />
         <button class="btn primary" type="submit" disabled=${busy || !q.trim()} aria-label="Send">Ask</button>
       </form>`}>
     ${!shown.length && html`<div class="coach-intro">

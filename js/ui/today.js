@@ -1,13 +1,17 @@
 import { html, useMemo, useState } from '../preact.js';
 import { S, emit, entriesFor, dayTotals, addEntries, deleteEntry, upsertFood, toast, saveMeta, saveProfile } from '../store.js';
-import { latestTrendKg, checkInDue, lifts, nutrientGuides, computeTargets } from '../goals.js';
+import { backupOverdue } from './backup.js';
+import { latestTrendKg, weightSeries, checkInDue, lifts, nutrientGuides, computeTargets } from '../goals.js';
 import { fillTheGap } from '../fillgap.js';
 import { amountText, hasUsdaKey } from '../sources.js';
-import { Ring, MacroBar } from './common.js';
+import { Ring, MacroBar, FoodTile } from './common.js';
+import { nameParts } from '../foodicon.js';
 import { Icon } from './icons.js';
 import { openSheet, goTo } from './nav.js';
 import { isAiMeal } from './ai.js';
 import { BackupCard } from './backup.js';
+import { DrinksPill } from './drinks.js';
+import { caffeineOn } from '../drinks.js';
 import { MEALS, todayKey, addDays, prettyDate, fmtInt, fmtG, fmtW, wUnit, mealForTime, mealLabel } from '../util.js';
 
 function go(delta) {
@@ -17,36 +21,44 @@ function go(delta) {
 
 function Entry({ e }) {
   const open = () => openSheet(isAiMeal(e) ? 'ai-entry' : e.foodId ? 'food' : 'quick', { entry: e });
+  // "Oatmeal, cooked with water" reads as "Oatmeal" with the detail underneath.
+  const { title, detail } = nameParts(e.name);
   return html`<button class="entry" onClick=${open}>
+    <${FoodTile} food=${e} />
     <span class="e-main">
-      <span class="e-name">${e.name}</span>
-      <span class="e-sub">${[e.brand, e.amount].filter(Boolean).join(' · ')}</span>
+      <span class="e-name">${title}</span>
+      <span class="e-sub">${[e.brand, detail, e.amount].filter(Boolean).join(' · ')}</span>
     </span>
     <span class="e-nums"><b>${fmtInt(e.n.kcal)}</b><small>${fmtG(e.n.p)}g P</small></span>
   </button>`;
 }
 
+// Lifters do best with protein spread over the day: about 0.4 g per kg of goal weight per meal.
+const perMealProtein = () => (S.profile.lifts ? Math.round(0.4 * S.profile.goalWeightKg) : null);
+
 function Meal({ meal, date, list }) {
   const kcal = list.reduce((s, e) => s + e.n.kcal, 0);
+  const p = list.reduce((s, e) => s + e.n.p, 0);
+  const goodP = perMealProtein();
   const yesterday = list.length ? [] : entriesFor(addDays(date, -1)).filter(e => e.meal === meal.id);
   async function copy() {
-    await addEntries(yesterday.map(({ id, createdAt, ...rest }) => ({ ...rest, date })));
-    toast(`Copied ${yesterday.length} item${yesterday.length > 1 ? 's' : ''} to ${meal.label}`);
+    const made = await addEntries(yesterday.map(({ id, createdAt, ...rest }) => ({ ...rest, date })));
+    toast(`Copied ${made.length} item${made.length > 1 ? 's' : ''} to ${meal.label}`, { label: 'Undo', fn: () => made.forEach(e => deleteEntry(e.id)) });
   }
-  return html`<section class="meal card">
+  return html`<section class="meal">
     <header class="meal-head">
       <h3>${meal.label}</h3>
-      ${list.length > 0 && html`<span class="meal-kcal">${fmtInt(kcal)} kcal</span>`}
+      ${list.length > 0 && html`<span class="meal-kcal">${fmtInt(kcal)} kcal · <span class=${goodP && p >= goodP ? 'meal-p good' : 'meal-p'}
+        title=${goodP ? `About ${goodP} g a meal spreads your protein well` : ''}>${fmtInt(p)} g P</span></span>`}
+      ${list.length >= 2 && html`<button class="icon-btn" onClick=${() => openSheet('save-meal', { date, meal: meal.id })} aria-label=${'Save ' + meal.label + ' as a meal for one-tap logging'}>
+        <${Icon} n="save" size=${19} /></button>`}
       <button class="icon-btn add" onClick=${() => openSheet('add', { meal: meal.id, date })} aria-label=${'Add to ' + meal.label}>
         <${Icon} n="plus" />
       </button>
     </header>
     ${list.map(e => html`<${Entry} key=${e.id} e=${e} />`)}
     ${!list.length && yesterday.length > 0 && html`<button class="copy-link" onClick=${copy}>
-      <${Icon} n="copy" size=${16} /> Same as yesterday? Copy ${yesterday.length} item${yesterday.length > 1 ? 's' : ''} · ${fmtInt(yesterday.reduce((s, e) => s + e.n.kcal, 0))} kcal
-    </button>`}
-    ${list.length >= 2 && html`<button class="copy-link subtle" onClick=${() => openSheet('save-meal', { date, meal: meal.id })}>
-      <${Icon} n="save" size=${16} /> Save as a meal for one-tap logging
+      <${Icon} n="copy" size=${16} /> Same as yesterday? ${yesterday.length} item${yesterday.length > 1 ? 's' : ''} · ${fmtInt(yesterday.reduce((s, e) => s + e.n.kcal, 0))} kcal
     </button>`}
   </section>`;
 }
@@ -65,7 +77,7 @@ function KeyCard() {
 
 // Late in the day with protein to go: one or two small combos that cover it within your calories. One tap adds.
 function FillGap({ date }) {
-  const gap = useMemo(() => fillTheGap(date), [S.entries.length, S.entries.reduce((s, e) => s + e.n.kcal, 0), date, S.profile.targets, new Date().getHours()]);
+  const gap = useMemo(() => fillTheGap(date), [S.entries, date, S.profile.targets, new Date().getHours()]);
   if (!gap || S.meta.gapHidden === todayKey()) return null;
   async function add(o) {
     const meal = mealForTime();
@@ -150,7 +162,8 @@ function LiftCard() {
 export function Today() {
   const date = S.ui.date;
   const t = S.profile.targets;
-  const tot = dayTotals(date);
+  // Caffeine also counts entries logged before it was tracked.
+  const tot = { ...dayTotals(date), caffeine: caffeineOn(date) };
   const left = t.kcal - tot.kcal;
   const over = left < 0;
   const units = S.settings.units;
@@ -173,7 +186,7 @@ export function Today() {
           <span class="ring-label">${over ? 'kcal over' : 'kcal left'}</span>
         </div>
       </div>
-      <button class="summary-side" onClick=${() => openSheet('targets-info')} aria-label="How your targets are set">
+      <button class="summary-side" onClick=${() => openSheet('targets-info')} title="How your targets are set">
         <span class="eaten"><span><b>${fmtInt(tot.kcal)}</b> eaten</span><span class="muted">of ${fmtInt(t.kcal)} <${Icon} n="info" size=${14} className="inline-icon" /></span></span>
         <${MacroBar} label="Protein" value=${tot.p} target=${t.protein} cls="protein"
           note=${S.profile.lifts === true && !S.profile.manualTargets ? 'set higher because you lift' : null} />
@@ -183,15 +196,17 @@ export function Today() {
       <${NutrientPanel} tot=${tot} kcal=${t.kcal} />
     </section>
 
-    <${LiftCard} />
-    ${isToday && html`<${KeyCard} />`}
+    ${S.profile.lifts === undefined ? html`<${LiftCard} />`
+      : isToday && !hasUsdaKey() && !S.meta.usdaCardHidden ? html`<${KeyCard} />`
+      : isToday && backupOverdue() ? html`<${BackupCard} />` : null}
 
     <div class="pills">
       <button class="pill" onClick=${() => openSheet('weight', { date })}>
         <${Icon} n="scale" size=${18} />
-        ${weighIn ? html`<span><b>${fmtW(weighIn.kg, units)}</b> ${wUnit(units)} · trend ${fmtW(latestTrendKg(), units)}</span>`
+        ${weighIn ? html`<span><b>${fmtW(weighIn.kg, units)}</b> ${wUnit(units)} · trend ${fmtW(weightSeries().find(s => s.date === date)?.trend ?? latestTrendKg(), units)}</span>`
           : html`<span>${isToday ? 'Log today’s weight' : 'Log weight for this day'}</span>`}
       </button>
+      <${DrinksPill} date=${date} />
     </div>
 
     ${isToday && checkInDue() && html`<button class="card checkin-card" onClick=${() => openSheet('checkin')}>
@@ -199,8 +214,9 @@ export function Today() {
     </button>`}
 
     <${FillGap} date=${date} />
-    ${isToday && (hasUsdaKey() || S.meta.usdaCardHidden) && html`<${BackupCard} />`}
 
-    ${MEALS.map(m => html`<${Meal} key=${m.id} meal=${m} date=${date} list=${list.filter(e => e.meal === m.id)} />`)}
+    <div class="card meals">
+      ${MEALS.map(m => html`<${Meal} key=${m.id} meal=${m} date=${date} list=${list.filter(e => e.meal === m.id)} />`)}
+    </div>
   </div>`;
 }
