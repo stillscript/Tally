@@ -11,7 +11,7 @@
   --line: #e3e6eb;
   --accent: #157a3a;
   --accent-ink: #ffffff;
-  --accent-inverse: #3dd47a;
+  --accent-inverse: #30d158;
   --accent-strong: color-mix(in srgb, var(--accent) 82%, #000);
   --accent-soft: color-mix(in srgb, var(--accent) 12%, var(--surface));
   --protein: #3b6ff5;
@@ -42,8 +42,8 @@
   --text-2: #a7b0bd;
   --text-3: #858e9a;
   --line: #272c34;
-  --accent: #3dd47a;
-  --accent-ink: #04140a;
+  --accent: #30d158;
+  --accent-ink: #021a09;
   --accent-inverse: #157a3a;
   --accent-strong: color-mix(in srgb, var(--accent) 85%, #fff);
   --accent-soft: color-mix(in srgb, var(--accent) 15%, var(--surface));
@@ -1045,3 +1045,106 @@ main.screen > * { animation: tabIn .18s ease-out; }
 .ci-avgs small { white-space: nowrap; }
 .ci-avgs b small { font-size: var(--fs-footnote); }
 .ob-body { padding-bottom: 96px; }
+
+/* ==========================================================================
+   Larger and folding screens (iPhone Duo, iPad).
+   Three sizes, chosen by the window's own size, so folding, unfolding, rotating and side-by-side windows all just work:
+     phone   folded iPhone Duo (382 wide), any iPhone, a side-by-side window (385), a phone held sideways
+     roomy   ≥ 600 wide: unfolded iPhone Duo upright (669), iPad portrait: one wider column
+     wide    ≥ 860 wide: unfolded iPhone Duo sideways (951), iPad landscape: side rail, two columns
+   The bigger sizes also need some height (≥ 500). A phone held sideways is wide but short, and there Keep upright
+   turns the app back into a phone-width page (js/upright.js uses the same 500).
+   Half-open on the hinge (js/fold.js): each half of the screen gets its own part of the app; nothing sits across the fold.
+   ========================================================================== */
+
+/* Sideways screens have rounded corners and the camera on the left or right. When the page is turned upright,
+   those sides become its top and bottom, which --safe-top and --safe-bottom already handle. */
+:root { --side-l: env(safe-area-inset-left, 0px); --side-r: env(safe-area-inset-right, 0px); }
+html.upright-l, html.upright-r { --side-l: 0px; --side-r: 0px; }
+.screen { padding-left: max(16px, var(--side-l)); padding-right: max(16px, var(--side-r)); }
+/* A turned-upright page is phone-width even though the window is wide: keep the tab bar inside it. */
+html.upright-l .tabbar, html.upright-r .tabbar { left: 12px; right: 12px; width: auto; transform: none; }
+
+@media (min-width: 600px) and (min-height: 500px) {
+  .screen { max-width: 760px; padding-left: max(24px, var(--side-l)); padding-right: max(24px, var(--side-r)); }
+  .ring-wrap, .ring-wrap .ring { width: 172px; height: 172px; }
+  .ring-num { font-size: 38px; }
+  .summary { gap: 24px; padding: 20px; }
+  .tabbar { width: 560px; }
+  .sheet { max-width: 620px; }
+  .ic-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .ic-list-title { grid-column: 1 / -1; }
+}
+
+@media (min-width: 860px) and (min-height: 500px) {
+  /* An iPad-style rail down the left instead of the bottom bar: sideways the screen is short, so height is precious. */
+  .tabbar {
+    left: calc(var(--side-l) + 12px); right: auto; top: 50%; bottom: auto; width: 76px;
+    transform: translateY(-50%); grid-template-columns: 1fr; align-items: center; gap: 2px; padding: 10px 6px;
+  }
+  .tab { min-height: 58px; }
+  .scan-fab { margin: 6px 0; width: 56px; height: 56px; }
+  .screen {
+    max-width: 1180px; padding-left: calc(var(--side-l) + 112px);
+    padding-right: max(28px, var(--side-r)); padding-bottom: calc(var(--safe-bottom) + 28px);
+  }
+  .toast { bottom: calc(var(--safe-bottom) + 24px); }
+  .parked-pill { bottom: calc(var(--safe-bottom) + 24px); }
+  .sheet { max-width: 640px; }
+  .sheet.full { height: min(88vh, 820px); }
+
+  /* Today: the day at a glance on the left, meals on the right. */
+  .today-screen { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.15fr); column-gap: 24px; align-items: start; }
+  .today-main { padding-top: 4px; }
+  .today-main .meals { margin-top: 0; }
+
+  /* Progress: two columns of cards. */
+  .progress { columns: 2; column-gap: 20px; }
+  .progress > * { break-inside: avoid; }
+  .progress > .screen-title, .progress > .screen-head { column-span: all; }
+  .ic-list { grid-template-columns: 1fr; }
+
+  /* Lists and settings read best at a comfortable width. */
+  .foods, .settings { max-width: 820px; margin: 0 auto; }
+  .ob { max-width: 560px; }
+}
+
+/* ---------- Half-open like a book (unfolded upright, hinge down the middle) ----------
+   Each half is about phone-width. The left half holds the screen (the day, your foods, settings); the right half holds
+   meals, the tab bar and every sheet, so what you open appears beside what you tapped. */
+html.fold-book .screen { max-width: none; padding-left: max(16px, var(--side-l)); padding-right: max(16px, var(--side-r)); padding-bottom: calc(var(--safe-bottom) + 110px); }
+html.fold-book .today-screen { display: grid; grid-template-columns: calc(var(--seg-a) - 32px) minmax(0, 1fr); column-gap: calc(var(--hinge) + 32px); align-items: start; }
+html.fold-book .today-main { padding-top: 4px; }
+html.fold-book .today-main .meals { margin-top: 0; }
+html.fold-book .ring-wrap, html.fold-book .ring-wrap .ring { width: 136px; height: 136px; }
+html.fold-book .ring-num { font-size: 30px; }
+html.fold-book .summary { gap: 14px; padding: 16px; }
+html.fold-book .progress { columns: 2; column-gap: calc(var(--hinge) + 32px); }
+html.fold-book .progress > * { break-inside: avoid; }
+html.fold-book .progress > .screen-title, html.fold-book .progress > .screen-head { column-span: all; }
+html.fold-book .ic-list { grid-template-columns: 1fr; }
+html.fold-book .foods, html.fold-book .settings { max-width: calc(var(--seg-a) - 32px); margin: 0; }
+html.fold-book .tabbar {
+  left: calc(var(--seg-a) + var(--hinge) + 12px); right: max(12px, var(--side-r)); top: auto; bottom: calc(var(--safe-bottom) + 8px);
+  width: auto; max-width: none; transform: none; grid-template-columns: repeat(5, 1fr); align-items: end; gap: 0; padding: 4px 6px;
+}
+html.fold-book .tab { min-height: 52px; }
+html.fold-book .scan-fab { margin: -18px 0 0; width: 58px; height: 58px; }
+html.fold-book .sheet-wrap { padding-left: calc(var(--seg-a) + var(--hinge)); }
+html.fold-book .sheet { max-width: none; }
+html.fold-book .toast, html.fold-book .parked-pill { left: calc(var(--seg-a) + var(--hinge) + (100vw - var(--seg-a) - var(--hinge)) / 2); bottom: calc(var(--safe-bottom) + 84px); }
+
+/* ---------- Half-open like a laptop (unfolded sideways, hinge across the middle) ----------
+   The bottom half lies flat and is where the keyboard appears, so sheets open in the top half, above it, and the tab bar
+   goes back to the bottom edge instead of a rail that would cross the fold. */
+html.fold-laptop .tabbar {
+  left: 50%; right: auto; top: auto; bottom: calc(var(--safe-bottom) + 8px); width: 560px;
+  transform: translateX(-50%); grid-template-columns: repeat(5, 1fr); align-items: end; gap: 0; padding: 4px 6px;
+}
+html.fold-laptop .tab { min-height: 52px; }
+html.fold-laptop .scan-fab { margin: -18px 0 0; width: 58px; height: 58px; }
+html.fold-laptop .screen { padding-left: max(24px, var(--side-l)); padding-bottom: calc(var(--safe-bottom) + 110px); }
+html.fold-laptop .toast, html.fold-laptop .parked-pill { bottom: calc(var(--safe-bottom) + 84px); }
+html.fold-laptop .sheet-wrap { align-items: flex-end; padding-top: var(--safe-top); padding-bottom: var(--seg-rest); }
+html.fold-laptop .sheet, html.fold-laptop .sheet.full { max-height: calc(var(--seg-a) - var(--safe-top) - 8px); height: auto; border-radius: var(--r-xl); }
+html.fold-laptop .sheet.full { height: calc(var(--seg-a) - var(--safe-top) - 8px); }

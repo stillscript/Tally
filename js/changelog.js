@@ -2,6 +2,20 @@
 // and bump the number in version.js to match.
 export const CHANGELOG = [
   {
+    version: '4.1', date: '2026-12-04',
+    items: [
+      'Made for iPhone Duo. Folded, Tally is the phone app you know. Unfold it and the same screen grows to fill the space: a bigger ring, roomier lists and wider sheets. Folding and unfolding happen instantly, without reloading, and anything you were typing stays put.',
+      'Unfolded and turned sideways, the tabs move to a rail on the left, Today shows your day and your meals side by side, and Progress lays its cards out in two columns.',
+      'Half-open like a book, the day stays on the left half while meals, the tab bar and anything you open appear on the right, so nothing sits across the fold. Half-open like a laptop, sheets open in the top half, above the keyboard. (Safari reports the fold only with its foldable-screen preview setting on; without it, Tally uses the unfolded layouts.)',
+      'Keep upright now applies only to a phone-size screen held sideways (like the folded iPhone Duo), so the unfolded screen and side-by-side windows rotate normally.',
+      'Also better on iPad and in side-by-side windows, and the screen edges keep clear of rounded corners and the camera when sideways.',
+    ],
+  },
+  {
+    version: '4.0.1', date: '2026-12-02',
+    items: ['Brighter, more vivid theme colors in dark mode, still checked for readability.'],
+  },
+  {
     version: '4.0', date: '2026-11-28',
     items: [
       'A new look: a floating glass tab bar, new icons, rounded numbers that roll when they change, a calorie ring that draws itself (and laps into "over"), and food tiles tinted by food group.',

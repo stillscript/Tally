@@ -9,16 +9,16 @@ const VIOLET = { light: '#7c3aed', dark: '#c084fc' };
 const AMBER_OVER = { light: '#b45309', dark: '#fbbf24' };
 
 export const THEMES = [
-  { id: 'green', name: 'Green', light: { accent: '#157a3a', ink: '#ffffff' }, dark: { accent: '#3dd47a', ink: '#04140a' } },
-  { id: 'teal', name: 'Teal', light: { accent: '#0f766e', ink: '#ffffff' }, dark: { accent: '#2dd4bf', ink: '#03201c' } },
-  { id: 'blue', name: 'Blue', light: { accent: '#1d4ed8', ink: '#ffffff' }, dark: { accent: '#60a5fa', ink: '#04122b' },
+  { id: 'green', name: 'Green', light: { accent: '#157a3a', ink: '#ffffff' }, dark: { accent: '#30d158', ink: '#021a09' } },
+  { id: 'teal', name: 'Teal', light: { accent: '#0f766e', ink: '#ffffff' }, dark: { accent: '#1fe0c4', ink: '#02201b' } },
+  { id: 'blue', name: 'Blue', light: { accent: '#1d4ed8', ink: '#ffffff' }, dark: { accent: '#2f95ff', ink: '#020e22' },
     overrides: { '--protein': VIOLET } },
-  { id: 'purple', name: 'Purple', light: { accent: '#7e22ce', ink: '#ffffff' }, dark: { accent: '#c084fc', ink: '#1a0630' } },
-  { id: 'pink', name: 'Pink', light: { accent: '#be185d', ink: '#ffffff' }, dark: { accent: '#f472b6', ink: '#2a0616' },
+  { id: 'purple', name: 'Purple', light: { accent: '#7e22ce', ink: '#ffffff' }, dark: { accent: '#c566f6', ink: '#16032a' } },
+  { id: 'pink', name: 'Pink', light: { accent: '#be185d', ink: '#ffffff' }, dark: { accent: '#ff3d7f', ink: '#2a0312' },
     overrides: { '--fat': VIOLET, '--over': AMBER_OVER } },
-  { id: 'red', name: 'Red', light: { accent: '#b91c1c', ink: '#ffffff' }, dark: { accent: '#f87171', ink: '#2a0606' },
+  { id: 'red', name: 'Red', light: { accent: '#b91c1c', ink: '#ffffff' }, dark: { accent: '#ff453a', ink: '#2a0403' },
     overrides: { '--fat': VIOLET, '--over': AMBER_OVER } },
-  { id: 'orange', name: 'Orange', light: { accent: '#c2410c', ink: '#ffffff' }, dark: { accent: '#fb923c', ink: '#2a1003' },
+  { id: 'orange', name: 'Orange', light: { accent: '#c2410c', ink: '#ffffff' }, dark: { accent: '#ff9f0a', ink: '#2a1700' },
     overrides: { '--carbs': { light: '#a16207', dark: '#facc15' }, '--over': { light: '#be123c', dark: '#fb7185' } } },
   { id: 'graphite', name: 'Graphite', light: { accent: '#1f2937', ink: '#ffffff' }, dark: { accent: '#e5e7eb', ink: '#111827' } },
 ];

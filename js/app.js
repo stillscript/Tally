@@ -4,6 +4,7 @@ import { S, useStore, init, emit, toast, saveMeta } from './store.js';
 import { installCelebrations } from './ui/celebrate.js';
 import { preloadScanner } from './scanner.js';
 import { installUpright } from './upright.js';
+import { installFold } from './fold.js';
 import { backfillCaffeine } from './drinks.js';
 import { defaultAt, backfillTimes } from './timing.js';
 import { endExpiredBreak } from './goals.js';
@@ -122,6 +123,7 @@ function App() {
 
 installCelebrations();
 hooks.stampTime = ({ date, meal }) => defaultAt({ date, meal });
+installFold();
 init().then(async () => {
   installUpright();
   if (S.profile) endExpiredBreak();

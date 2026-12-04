@@ -221,7 +221,10 @@ export function Today() {
   const isToday = date === todayKey();
   const list = entriesFor(date);
 
-  return html`<div class="today">
+  // Two parts: the day at a glance, and the meals. Stacked on a phone; side by side on a wide screen
+  // (an unfolded iPhone Duo held sideways, an iPad), split along the hinge when the phone is half-folded.
+  return html`<div class="today-screen">
+   <div class="today-side">
     <header class="today-head">
       <h1 class="screen-title">${prettyDate(date)}</h1>
       ${!isToday && html`<button class="btn small" onClick=${() => { S.ui.date = todayKey(); emit(); }}>Today</button>`}
@@ -262,9 +265,12 @@ export function Today() {
     </div>
 
     <${FillGap} date=${date} />
+   </div>
 
+   <div class="today-main">
     <div class="card meals">
       ${MEALS.map(m => html`<${Meal} key=${m.id} meal=${m} date=${date} list=${list.filter(e => e.meal === m.id)} />`)}
     </div>
+   </div>
   </div>`;
 }

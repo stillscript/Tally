@@ -17,7 +17,7 @@ const SHELL = [
   './js/theme.js', './js/fillgap.js', './js/feedback.js', './js/upright.js',
   './js/ai/http.js', './js/ai/claude.js', './js/ai/responses.js', './js/ai/gemini.js',
   './js/ui/appearance.js', './js/ui/entry-actions.js', './js/ui/backup.js',
-  './js/drinks.js', './js/ui/drinks.js', './js/foodicon.js',
+  './js/drinks.js', './js/ui/drinks.js', './js/foodicon.js', './js/fold.js',
   './js/cards.js',
   './js/history.js',
   './js/timing.js',
