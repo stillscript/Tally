@@ -1158,16 +1158,19 @@ p, li, .small, .ic-sub, .plan-sub, .ci-sub, .tr-note, .ds-foot, .lib-empty b { t
   .sheet { max-width: 640px; max-height: calc(var(--vh) - var(--safe-top) - var(--safe-bottom) - 32px); }
   .sheet.full { height: min(calc(var(--vh) - var(--safe-top) - var(--safe-bottom) - 32px), 820px); }
 
-  /* Today: the day stays in view on the left; meals, then Fill the gap, scroll on the right.
-     The ring is phone-size here, so the macros beside it have room. */
-  .today-screen {
-    display: grid; grid-template-columns: minmax(360px, 1fr) minmax(0, 1.1fr); grid-template-rows: auto 1fr;
-    grid-template-areas: "side main" "side gap"; column-gap: 28px; align-items: start;
+  /* Today (js/ui/today.js): the date and week across the top; your day on the left, staying in view as you scroll;
+     the nudge, meals and Fill the gap on the right. The ring is phone-size here, so the macros beside it have room. */
+  .today-screen.two {
+    display: grid; grid-template-columns: minmax(360px, 1fr) minmax(0, 1.15fr);
+    grid-template-areas: "top top" "side main"; column-gap: 24px; align-items: start;
   }
+  .today-side .pill { padding-left: 12px; padding-right: 12px; }
+  .today-top { grid-area: top; display: flex; align-items: center; gap: 24px; margin-bottom: var(--sp-3); }
+  .today-top .today-head { margin: 0 var(--sp-1); flex: none; }
+  .today-top .day-strip { flex: 1; max-width: 540px; margin: 0 0 0 auto; }
   .today-side { grid-area: side; position: sticky; top: calc(var(--safe-top) + 8px); z-index: 5; }
-  .today-main { grid-area: main; padding-top: 6px; }
-  .today-gap { grid-area: gap; }
-  .today-main .meals { margin-top: 0; }
+  .today-main { grid-area: main; min-width: 0; }
+  .today-main > :first-child { margin-top: 0; }
   .today-screen .ring-wrap, .today-screen .ring-wrap .ring { width: 150px; height: 150px; }
   .today-screen .ring-num { font-size: 34px; }
   .today-screen .summary { gap: 18px; padding: 18px; }
@@ -1185,14 +1188,16 @@ p, li, .small, .ic-sub, .plan-sub, .ci-sub, .tr-note, .ds-foot, .lib-empty b { t
    Each half is about phone-width. The left half holds the screen (the day, your foods, settings); the right half holds
    meals, the tab bar and every sheet, so what you open appears beside what you tapped. */
 html.fold-book .screen { max-width: none; padding-left: max(16px, var(--side-l)); padding-right: max(16px, var(--side-r)); padding-bottom: calc(var(--safe-bottom) + 110px); }
-html.fold-book .today-screen {
+html.fold-book .today-screen.two {
   display: grid; grid-template-columns: calc(var(--seg-a) - 32px) minmax(0, 1fr); grid-template-rows: auto 1fr;
-  grid-template-areas: "side main" "gap main"; column-gap: calc(var(--hinge) + 32px); align-items: start;
+  grid-template-areas: "top main" "side main"; column-gap: calc(var(--hinge) + 32px); align-items: start;
 }
+html.fold-book .today-top { grid-area: top; display: block; margin: 0; }
+html.fold-book .today-top .today-head { margin: var(--sp-1) var(--sp-1) var(--sp-3); }
+html.fold-book .today-top .day-strip { max-width: none; margin: 0 0 var(--sp-3); }
 html.fold-book .today-side { grid-area: side; position: static; }
-html.fold-book .today-gap { grid-area: gap; }
-html.fold-book .today-main { grid-area: main; padding-top: 4px; }
-html.fold-book .today-main .meals { margin-top: 0; }
+html.fold-book .today-main { grid-area: main; min-width: 0; padding-top: 4px; }
+html.fold-book .today-main > :first-child { margin-top: 0; }
 html.fold-book .ring-wrap, html.fold-book .ring-wrap .ring { width: 136px; height: 136px; }
 html.fold-book .ring-num { font-size: 30px; }
 html.fold-book .summary { gap: 14px; padding: 16px; }

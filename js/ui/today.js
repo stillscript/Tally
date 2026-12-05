@@ -13,6 +13,7 @@ import { TodayNudge } from './cards.js';
 import { TimeChip, openTime } from './timing.js';
 import { DayStatus } from './daystatus.js';
 import { DrinksPill } from './drinks.js';
+import { useTwoColumns } from './layout.js';
 import { caffeineOn } from '../drinks.js';
 import { MEALS, todayKey, addDays, parseKey, prettyDate, fmtInt, fmtG, fmtW, wUnit, mealForTime, mealLabel } from '../util.js';
 
@@ -220,19 +221,14 @@ export function Today() {
   const weighIn = S.weights.find(w => w.date === date);
   const isToday = date === todayKey();
   const list = entriesFor(date);
+  const two = useTwoColumns();
 
-  // Three parts: the day at a glance, Fill the gap, and the meals. Stacked on a phone. On a wide screen (an unfolded
-  // iPhone Duo held sideways, an iPad) the day stays in view on the left while meals and Fill the gap scroll on the right;
-  // half-folded like a book, the day and Fill the gap are on the left half and the meals on the right.
-  return html`<div class="today-screen">
-   <div class="today-side">
-    <header class="today-head">
+  const head = html`<header class="today-head">
       <h1 class="screen-title">${prettyDate(date)}</h1>
       ${!isToday && html`<button class="btn small" onClick=${() => { S.ui.date = todayKey(); emit(); }}>Today</button>`}
-    </header>
-    <${WeekStrip} date=${date} />
-
-    <section class="card summary">
+    </header>`;
+  const strip = html`<${WeekStrip} date=${date} />`;
+  const summary = html`<section class="card summary">
       <div class="ring-wrap">
         <${Ring} value=${tot.kcal} max=${t.kcal} over=${over} />
         <div class="ring-center">
@@ -247,15 +243,12 @@ export function Today() {
         <${MacroBar} label="Fat" value=${tot.f} target=${t.fat} cls="fat" />
       </button>
       <${NutrientPanel} tot=${tot} kcal=${t.kcal} />
-    </section>
-
-    <${LogBar} date=${date} />
-
-    ${S.profile.lifts === undefined ? html`<${LiftCard} />`
-      : isToday && !hasUsdaKey() && !S.meta.usdaCardHidden ? html`<${KeyCard} />`
-      : isToday ? html`<${TodayNudge} key=${date} date=${date} />` : null}
-
-    <div class="pills">
+    </section>`;
+  const logBar = html`<${LogBar} date=${date} />`;
+  const nudge = S.profile.lifts === undefined ? html`<${LiftCard} />`
+    : isToday && !hasUsdaKey() && !S.meta.usdaCardHidden ? html`<${KeyCard} />`
+    : isToday ? html`<${TodayNudge} key=${date} date=${date} />` : null;
+  const pills = html`<div class="pills">
       <button class="pill" onClick=${() => openSheet('weight', { date })}>
         <${Icon} n="scale" size=${18} />
         ${weighIn ? html`<span><b>${fmtW(weighIn.kg, units)}</b> ${wUnit(units)} · trend ${fmtW(weightSeries().find(s => s.date === date)?.trend ?? latestTrendKg(), units)}</span>`
@@ -263,16 +256,23 @@ export function Today() {
       </button>
       <${DrinksPill} date=${date} />
       <${DayStatus} date=${date} />
-    </div>
-
-   </div>
-
-   <div class="today-gap"><${FillGap} date=${date} /></div>
-
-   <div class="today-main">
-    <div class="card meals">
+    </div>`;
+  const gap = html`<${FillGap} date=${date} />`;
+  const meals = html`<div class="card meals">
       ${MEALS.map(m => html`<${Meal} key=${m.id} meal=${m} date=${date} list=${list.filter(e => e.meal === m.id)} />`)}
-    </div>
-   </div>
+    </div>`;
+
+  // Wide screens (an unfolded iPhone Duo held sideways, an iPad) and a half-folded Duo get their own arrangement:
+  // the date and week on top, your day (ring, log bar, pills) on the left where it stays in view, and the nudge, meals
+  // and Fill the gap on the right. Half-folded like a book, the left half holds the top and your day.
+  if (two) {
+    return html`<div class="today-screen two">
+      <div class="today-top">${head}${strip}</div>
+      <div class="today-side">${summary}${logBar}${pills}</div>
+      <div class="today-main">${nudge}${meals}${gap}</div>
+    </div>`;
+  }
+  return html`<div class="today-screen">
+    ${head}${strip}${summary}${logBar}${nudge}${pills}${gap}${meals}
   </div>`;
 }
