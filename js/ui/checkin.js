@@ -39,7 +39,7 @@ export function useWidth() {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    setW(Math.round(el.getBoundingClientRect().width));
+    setW(Math.round(el.clientWidth));
     if (typeof ResizeObserver !== 'function') return;
     const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)));
     ro.observe(el);

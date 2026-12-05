@@ -19,9 +19,12 @@ function angle() {
   return a === 270 ? -90 : a;
 }
 
-const sidewaysPhone = () => innerWidth > innerHeight && innerHeight < SHORT;
+const SIDEWAYS = matchMedia(`(orientation: landscape) and (max-height: ${SHORT - 0.02}px)`);
+const sidewaysPhone = () => SIDEWAYS.matches;
+const typing = () => document.activeElement?.matches?.('input, textarea, select, [contenteditable="true"]');
 
 export function applyUpright() {
+  if (typing()) return; // the keyboard can shrink the window; decide again when typing ends
   const a = S.settings.keepUpright !== false && touch() && installed() && sidewaysPhone() ? angle() : 0;
   const root = document.documentElement;
   root.classList.toggle('upright-l', a === 90);
@@ -31,7 +34,12 @@ export function applyUpright() {
 let installedOnce = false;
 let timer;
 // Folding and unfolding sends a burst of in-between sizes; act once things settle.
-const settle = () => { clearTimeout(timer); timer = setTimeout(applyUpright, 150); };
+let late;
+const settle = () => {
+  clearTimeout(timer); clearTimeout(late);
+  timer = setTimeout(applyUpright, 150);
+  late = setTimeout(applyUpright, 700);
+};
 
 export function installUpright() {
   applyUpright();
@@ -40,4 +48,6 @@ export function installUpright() {
   addEventListener('orientationchange', settle);
   screen.orientation?.addEventListener?.('change', settle);
   addEventListener('resize', settle);
+  SIDEWAYS.addEventListener?.('change', settle);
+  addEventListener('focusout', settle);
 }

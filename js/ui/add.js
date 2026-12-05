@@ -150,16 +150,16 @@ export function AddSheet({ meal: m0, date: d0 }) {
         <${Icon} n="mic" size=${20} /></button>
     </form>
 
-    <div class="quick-actions">
+    ${!q.trim() && html`<div class="quick-actions">
       <button class="qa" onClick=${() => replaceSheet('scanner', { meal, date })}><${Icon} n="scan" /><span>Scan</span></button>
       <button class="qa" onClick=${() => openSheet('voice', { meal, date })}><${Icon} n="mic" /><span>Voice</span></button>
       <button class="qa" onClick=${() => openAi('photo', { meal, date })}><${Icon} n="camera" /><span>Photo</span></button>
       <button class="qa" onClick=${() => openAi('restaurant', { meal, date })}><${Icon} n="store" /><span>Dine out</span></button>
       <button class="qa" onClick=${() => openSheet('quick', { meal, date })}><${Icon} n="bolt" /><span>Quick add</span></button>
       <button class="qa" onClick=${() => openSheet('label', { meal, date, then: 'food' })}><${Icon} n="label" /><span>Create</span></button>
-    </div>
+    </div>`}
 
-    <div class="meal-pick"><span class="field-label">Adding to</span><${MealPicker} value=${meal} onChange=${setMeal} /></div>
+    <div class=${'meal-pick' + (q.trim() ? ' searching' : '')}><span class="field-label">Adding to</span><${MealPicker} value=${meal} onChange=${setMeal} /></div>
 
     ${showingResults ? html`
       ${localGroups}

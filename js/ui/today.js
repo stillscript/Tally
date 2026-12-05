@@ -221,8 +221,9 @@ export function Today() {
   const isToday = date === todayKey();
   const list = entriesFor(date);
 
-  // Two parts: the day at a glance, and the meals. Stacked on a phone; side by side on a wide screen
-  // (an unfolded iPhone Duo held sideways, an iPad), split along the hinge when the phone is half-folded.
+  // Three parts: the day at a glance, Fill the gap, and the meals. Stacked on a phone. On a wide screen (an unfolded
+  // iPhone Duo held sideways, an iPad) the day stays in view on the left while meals and Fill the gap scroll on the right;
+  // half-folded like a book, the day and Fill the gap are on the left half and the meals on the right.
   return html`<div class="today-screen">
    <div class="today-side">
     <header class="today-head">
@@ -264,8 +265,9 @@ export function Today() {
       <${DayStatus} date=${date} />
     </div>
 
-    <${FillGap} date=${date} />
    </div>
+
+   <div class="today-gap"><${FillGap} date=${date} /></div>
 
    <div class="today-main">
     <div class="card meals">

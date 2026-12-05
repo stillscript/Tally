@@ -19,15 +19,34 @@ function pillFor({ status, explicit }, isToday) {
   return { cls: 'auto', icon: 'checkCircle', text: isToday ? 'Mark day complete' : 'Mark this day' };
 }
 
+// Room on screen below and above the pill. (Keep upright turns the page, so these use the page's own layout.)
+const MENU_H = 250; // about how tall the menu is
+// The tab bar floats at the bottom except where it's a rail at the side (wide screens, a phone-size window held sideways).
+const RAIL = matchMedia('(min-width: 860px) and (min-height: 500px), (orientation: landscape) and (max-height: 499.98px)');
+const barSpace = () => (RAIL.matches && !turned() ? 8 : 90);
+const turned = () => /upright-/.test(document.documentElement.className);
+const pageTop = el => { let y = 0; for (let n = el; n; n = n.offsetParent) y += n.offsetTop; return y; };
+const scroller = () => document.querySelector('main.screen');
+function roomBelow(el) {
+  if (turned()) { const s = scroller(); return s.clientHeight - (pageTop(el) - s.scrollTop + el.offsetHeight) - barSpace(); }
+  return innerHeight - el.getBoundingClientRect().bottom - barSpace();
+}
+function roomAbove(el) {
+  if (turned()) { const s = scroller(); return pageTop(el) - s.scrollTop; }
+  return el.getBoundingClientRect().top;
+}
+
 export function DayStatus({ date }) {
   const [open, setOpen] = useState(false);
+  const [up, setUp] = useState(false);
   const wrap = useRef(null);
   const today = todayKey();
   useEffect(() => {
     if (!open) return;
     const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
     window.addEventListener('keydown', onKey, true);
-    wrap.current?.querySelector('[role=menuitemradio]')?.focus?.();
+    wrap.current?.querySelector('[role=menuitemradio]')?.focus?.({ preventScroll: true });
+    wrap.current?.querySelector('.ds-menu')?.scrollIntoView?.({ block: 'nearest' }); // short screens: bring all of it into view
     return () => window.removeEventListener('keydown', onKey, true);
   }, [open]);
   if (!date || date > today) return null;
@@ -44,12 +63,12 @@ export function DayStatus({ date }) {
 
   return html`<span class="daystatus" ref=${wrap}>
     <button type="button" class=${'pill ds-pill ' + pill.cls} aria-haspopup="menu" aria-expanded=${open}
-      onClick=${() => setOpen(!open)}>
+      onClick=${e => { if (!open) { const below = roomBelow(e.currentTarget); setUp(below < MENU_H && roomAbove(e.currentTarget) > below); } setOpen(!open); }}>
       <${Icon} n=${pill.icon} size=${18} filled=${info.explicit} />
       <span>${pill.text}</span>
     </button>
     ${open && html`<button type="button" class="ds-scrim" aria-label="Close" onClick=${() => setOpen(false)}></button>
-      <div class="ds-menu" role="menu" aria-label="Mark this day">
+      <div class=${'ds-menu' + (up ? ' up' : '')} role="menu" aria-label="Mark this day">
         ${OPTIONS.map(o => html`<button type="button" role="menuitemradio" aria-checked=${current === o.id}
           class=${'ds-item' + (current === o.id ? ' on' : '')} onClick=${() => choose(o.id)}>
           <${Icon} n=${o.icon} size=${20} />

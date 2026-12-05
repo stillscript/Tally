@@ -4,7 +4,8 @@ import { Sheet } from './common.js';
 import { parseKey } from '../util.js';
 
 export function WhatsNewSheet() {
-  const current = self.TALLY_VERSION;
+  // A quiet fix release has no notes of its own: mark the release it builds on.
+  const current = CHANGELOG.some(v => v.version === self.TALLY_VERSION) ? self.TALLY_VERSION : CHANGELOG[0].version;
   return html`<${Sheet} title="What’s new">
     ${CHANGELOG.map(v => html`<section class="release">
       <h3>Version ${v.version}${v.version === current ? html` <span class="badge ok">installed</span>` : ''}</h3>

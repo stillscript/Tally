@@ -31,6 +31,7 @@ export function applyFold() {
   }
   root.classList.toggle('fold-book', book);
   root.classList.toggle('fold-laptop', laptop);
+  dispatchEvent(new Event('tally:fold'));
 }
 
 // Folding sends a burst of in-between sizes; act once things settle.

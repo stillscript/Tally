@@ -12,7 +12,7 @@
 .ds-pill.fasted span { color: var(--text); }
 .ds-scrim { position: fixed; inset: 0; z-index: 30; background: transparent; cursor: default; }
 .ds-menu {
-  position: absolute; z-index: 31; top: calc(100% + var(--sp-2)); left: 0; width: min(300px, calc(100vw - 32px));
+  position: absolute; z-index: 31; top: calc(100% + var(--sp-2)); left: 0; width: min(300px, calc(var(--vw) - 32px));
   padding: var(--sp-2); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--glass-shadow);
   border: .5px solid var(--separator); transform-origin: top left;
   animation: ds-pop var(--d-fast) var(--ease-out);

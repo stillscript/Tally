@@ -10,6 +10,7 @@ import { InsightCards } from './cards.js';
 import { Seg } from './common.js';
 import { Icon } from './icons.js';
 import { openSheet } from './nav.js';
+import { useTwoColumns } from './layout.js';
 import { openAi, copySummary } from './ai.js';
 import { aiName, hasAiKey } from '../ai.js';
 import { fmtInt, fmtW, wUnit, round, toDisplayWeight, parseKey, prettyDate, daysBetween } from '../util.js';
@@ -20,6 +21,17 @@ const METRICS = [{ value: 'weight', label: 'Weight' }, { value: 'kcal', label: '
 const view = { range: 30, metric: 'weight' };
 
 export function Progress() {
+  const two = useTwoColumns();
+  if (two) {
+    // Your numbers on the left, patterns and insights on the right; each column keeps its own order.
+    return html`<div class="progress two">
+      <h1 class="screen-title">Progress</h1>
+      <div class="progress-cols">
+        <div class="progress-col"><${WeekCard} /><${TrendsCard} /><${PlanCard} /><${WeighIns} /></div>
+        <div class="progress-col"><${WhenYouEatCard} /><${InsightCards} slot="progress" /><${AskCard} /></div>
+      </div>
+    </div>`;
+  }
   return html`<div class="progress">
     <h1 class="screen-title">Progress</h1>
     <${WeekCard} />

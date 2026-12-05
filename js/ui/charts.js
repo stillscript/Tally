@@ -19,6 +19,15 @@ function useId() {
   return r.current;
 }
 
+// How far along the box the pointer is. When Keep upright has turned the page, the screen's axes are swapped.
+function localX(e, el) {
+  const r = el.getBoundingClientRect();
+  const c = document.documentElement.classList;
+  if (c.contains('upright-l')) return r.bottom - e.clientY;
+  if (c.contains('upright-r')) return e.clientY - r.top;
+  return e.clientX - r.left;
+}
+
 // Real width of the chart box, kept current as it resizes.
 function useWidth() {
   const ref = useRef(null);
@@ -27,7 +36,7 @@ function useWidth() {
     const el = ref.current;
     if (!el) return;
     const read = () => {
-      const v = Math.floor(el.getBoundingClientRect().width);
+      const v = Math.floor(el.clientWidth);
       if (v > 0) setW(p => (p === v ? p : v));
     };
     read();
@@ -81,7 +90,7 @@ function Frame({ height, label, tone = '', n = 0, indexAt, draw, tip, className 
   const timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
   const scrub = n > 0 && !!indexAt && !!tip;
-  const at = e => clamp(indexAt(e.clientX - ref.current.getBoundingClientRect().left, w), 0, n - 1);
+  const at = e => clamp(indexAt(localX(e, ref.current), w), 0, n - 1);
   const hideSoon = () => { clearTimeout(timer.current); timer.current = setTimeout(() => setAct(null), 1800); };
   const on = !scrub ? {} : {
     tabIndex: 0,

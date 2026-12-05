@@ -5,11 +5,13 @@ import { installCelebrations } from './ui/celebrate.js';
 import { preloadScanner } from './scanner.js';
 import { installUpright } from './upright.js';
 import { installFold } from './fold.js';
+import { installKeyboard } from './keyboard.js';
 import { backfillCaffeine } from './drinks.js';
 import { defaultAt, backfillTimes } from './timing.js';
 import { endExpiredBreak } from './goals.js';
 import { hooks, patchEntries } from './store.js';
 import { clearAiCache } from './ai.js';
+import { CHANGELOG } from './changelog.js';
 import './feedback.js';
 import { Today } from './ui/today.js';
 import { Progress } from './ui/progress.js';
@@ -86,7 +88,8 @@ function App() {
     const seen = S.meta.seenVersion;
     if (seen === now) return;
     saveMeta({ seenVersion: now });
-    if (seen || S.entries.length) toast(`Updated to version ${now}`, { label: 'What’s new', fn: () => openSheet('whats-new') });
+    const hasNotes = CHANGELOG.some(e => e.version === now);
+    if (hasNotes && (seen || S.entries.length)) toast(`Updated to version ${now}`, { label: 'What’s new', fn: () => openSheet('whats-new') });
   }, [S.ready, !!S.profile]);
   useEffect(() => {
     if (S.profile) setTimeout(preloadScanner, 1500);
@@ -124,6 +127,7 @@ function App() {
 installCelebrations();
 hooks.stampTime = ({ date, meal }) => defaultAt({ date, meal });
 installFold();
+installKeyboard();
 init().then(async () => {
   installUpright();
   if (S.profile) endExpiredBreak();
