@@ -3,12 +3,12 @@
 import { html, useMemo, useState, useEffect, useLayoutEffect, useRef } from '../preact.js';
 import { S, toast } from '../store.js';
 import { checkInPreview, applyCheckIn, applyPlateauOption, plateauState, confidenceLabel, CAP } from '../goals.js';
-import { weekSummary, scoreBand } from '../week.js';
+import { weekSummary } from '../week.js';
 import { Sheet, Note } from './common.js';
 import { Icon } from './icons.js';
 import { closeSheet } from './nav.js';
 import { fmtInt, round, toDisplayWeight, wUnit, shortDate, parseKey } from '../util.js';
-import { InsightCards } from './cards.js';
+import { TallyMarks } from './tally.js';
 
 export const reducedMotion = () => {
   try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
@@ -120,32 +120,6 @@ export function IntakeChart({ days, burn }) {
   </div>`;
 }
 
-function ScoreDial({ score, size = 64 }) {
-  const stroke = 7, r = (size - stroke) / 2, c = 2 * Math.PI * r, mid = size / 2;
-  const tone = scoreBand(score).tone;
-  return html`<span class=${'ci-dial ' + tone} style=${{ width: size + 'px', height: size + 'px' }}>
-    <svg width=${size} height=${size} viewBox="0 0 ${size} ${size}" aria-hidden="true">
-      <circle cx=${mid} cy=${mid} r=${r} class="ci-dial-track" stroke-width=${stroke} fill="none" />
-      <circle cx=${mid} cy=${mid} r=${r} class="ci-dial-fill" stroke-width=${stroke} fill="none" stroke-linecap="round"
-        stroke-dasharray=${c} stroke-dashoffset=${c * (1 - (score || 0) / 100)} transform="rotate(-90 ${mid} ${mid})"
-        style=${{ '--c': c }} />
-    </svg>
-    <span class="num">${score ?? '—'}</span>
-  </span>`;
-}
-
-function Change({ label, from, to, unit = '' }) {
-  const d = Math.round(to - from);
-  return html`<div class="ci-row">
-    <span class="ci-row-label">${label}</span>
-    <span class="ci-row-vals num">
-      ${d === 0 ? html`<b>${fmtInt(to)}${unit}</b><span class="ci-same">no change</span>`
-        : html`<span class="ci-from">${fmtInt(from)}</span><${Icon} n="arrow" size=${14} className="ci-arrow" /><b>${fmtInt(to)}${unit}</b>
-          <span class="ci-chip">${d > 0 ? '+' : '−'}${fmtInt(Math.abs(d))}</span>`}
-    </span>
-  </div>`;
-}
-
 function PlateauOptions({ plateau, choice, onChoose }) {
   return html`<div class="ci-plateau">
     <div class="ci-plateau-head"><${Icon} n="hourglass" size=${20} /><b>Flat for ${plateau.weeks} weeks</b></div>
@@ -170,7 +144,7 @@ export function CheckInSheet() {
   const u = wUnit(units);
   const old = pre.prevTargets;
   const t = pre.targets;
-  const burn = useCountUp(pre.next, pre.prior);
+  const shown = useCountUp(t.kcal, old.kcal);
   const rate = pre.slopeKgPerWeek != null ? toDisplayWeight(pre.slopeKgPerWeek, units) : null;
   const conf = confidenceLabel(pre.confidence);
   const delta = pre.next - pre.prior;
@@ -186,57 +160,45 @@ export function CheckInSheet() {
     closeSheet({ saved: true });
   }
 
-  const avgRatio = pre.avgIntake != null && pre.avgTarget ? pre.avgIntake / pre.avgTarget : null;
+  // The reason in a sentence or two, before any charts.
+  const reason = pre.mode === 'adaptive'
+    ? (delta === 0 ? `Your data still says you burn about ${fmtInt(pre.next)} a day.` : `Your data suggests you burn about ${fmtInt(pre.next)} a day, not ${fmtInt(pre.prior)}.`)
+      + (pre.avgIntake != null && t.kcal < old.kcal && Math.abs(pre.avgIntake - t.kcal) <= 60 ? ` You already average ${fmtInt(pre.avgIntake)}.` : '') + ` Confidence is ${conf}.`
+    : pre.mode === 'hold' ? 'Not enough new data this time, so your burn estimate stays where it is.'
+    : 'Still using the starting formula. A week of full days and a few weigh-ins makes this personal.';
 
   return html`<${Sheet} title="Weekly check-in" className="checkin-sheet" footer=${html`
       <button class="btn" onClick=${() => done(false)}>Keep current</button>
       <button class="btn primary grow" onClick=${() => done(true)}>${choice && choice !== 'audit' ? 'Accept both' : changed ? 'Accept new targets' : 'Accept'}</button>`}>
 
-    <header class="ci-hero">
-      <div class="ci-hero-main">
-        <span class="ci-kicker">${pre.early ? 'Checking in early · ' : ''}${shortDate(pre.window.start || pre.window.from)} – ${shortDate(pre.window.end)}</span>
-        <span class="ci-big num">${fmtInt(burn)}<small>kcal/day</small></span>
-        <span class="ci-sub">Estimated burn ${delta === 0 ? 'unchanged' : html`<span class="ci-chip">${delta > 0 ? '+' : '−'}${fmtInt(Math.abs(delta))}</span>`}
-          ${pre.mode === 'adaptive' ? ` · ${conf} confidence` : pre.mode === 'formula' ? ' · formula estimate' : ' · held'}</span>
-      </div>
-      <div class="ci-hero-score">
-        <${ScoreDial} score=${week.score} />
-        <span class="ci-kicker">week score</span>
-      </div>
+    <header class="ci-head">
+      <span class="ci-kicker">${pre.early ? 'Checking in early · ' : ''}${shortDate(pre.window.start || pre.window.from)} – ${shortDate(pre.window.end)}</span>
+      ${old.kcal === t.kcal ? html`<p class="ci-new num">${fmtInt(t.kcal)} <small>kcal a day, same as now</small></p>`
+        : html`<p class="ci-new num"><s>${fmtInt(old.kcal)}</s><${Icon} n="arrow" size=${22} />${fmtInt(shown)} <small>kcal a day</small></p>`}
+      <p class="ci-reason">${reason}</p>
+      <div class="ci-macros">${[['protein', 'Protein'], ['carbs', 'Carbs'], ['fat', 'Fat']].map(([k, label]) => html`<span class=${k}><small>${label}</small><b class="num">${fmtInt(t[k])} g</b>
+        <em class="num">${t[k] === old[k] ? 'no change' : `${t[k] > old[k] ? '+' : '−'}${Math.abs(t[k] - old[k])}`}</em></span>`)}</div>
     </header>
-
-    <${IntakeChart} days=${pre.days} burn=${pre.next} />
-
-    <div class="ci-avgs">
-      <div><span class="ci-kicker">Avg eaten</span><b class="num">${pre.avgIntake != null ? fmtInt(pre.avgIntake) : '—'}</b>
-        <small>${avgRatio != null ? `${avgRatio >= 1 ? '+' : '−'}${Math.round(Math.abs(avgRatio - 1) * 100)}% vs target ${fmtInt(pre.avgTarget)}` : 'no complete days yet'}</small></div>
-      <div><span class="ci-kicker">Avg protein</span><b class="num">${pre.avgProtein != null ? fmtInt(pre.avgProtein) + ' g' : '—'}</b>
-        <small>target ${fmtInt(old.protein)} g</small></div>
-      <div><span class="ci-kicker">Trend</span><b class="num">${rate != null ? signed(rate, 2) : '—'}</b>
-        <small>${rate != null ? `${u} a week` : 'needs more weigh-ins'}</small></div>
-      <div><span class="ci-kicker">Data used</span><b class="num">${pre.loggedDays}<small> days</small> · ${pre.usedWeighIns}<small> weigh-ins</small></b>
-        <small>${pre.partialDays ? `${pre.partialDays} partial left out` : 'no partial days'}</small></div>
-    </div>
-
-    <${InsightCards} slot="checkin" />
-
-    <div class="ci-why">
-      <span class="field-label">How this was worked out</span>
-      <ul>${pre.why.map(w => html`<li>${w}</li>`)}</ul>
-      ${pre.mode === 'adaptive' && pre.observed != null && html`<p class="small muted">Your data alone says about ${fmtInt(pre.observed)} kcal a day
-        (average eaten ${rate != null && rate < 0 ? 'plus' : 'minus'} the energy in your trend change). Tally moves part of the way each week${pre.capped ? `, at most ${CAP} kcal` : ''}.</p>`}
-    </div>
 
     ${pre.plateau && html`<${PlateauOptions} plateau=${pre.plateau} choice=${choice} onChoose=${setChoice} />`}
 
-    <div class="ci-proposal">
-      <span class="field-label">${changed ? 'Proposed targets' : 'Your targets'}</span>
-      <${Change} label="Burn" from=${pre.prior} to=${pre.next} />
-      <${Change} label="Calories" from=${old.kcal} to=${t.kcal} />
-      <${Change} label="Protein" from=${old.protein} to=${t.protein} unit=" g" />
-      <${Change} label="Carbs" from=${old.carbs} to=${t.carbs} unit=" g" />
-      <${Change} label="Fat" from=${old.fat} to=${t.fat} unit=" g" />
-    </div>
+    <${IntakeChart} days=${pre.days} burn=${pre.next} />
+
+    <dl class="ci-list">
+      <div><dt>Average eaten</dt><dd class="num">${pre.avgIntake != null ? html`${fmtInt(pre.avgIntake)} <small>of ${fmtInt(pre.avgTarget)} kcal</small>` : '—'}</dd></div>
+      <div><dt>Average protein</dt><dd class="num">${pre.avgProtein != null ? html`${fmtInt(pre.avgProtein)} <small>of ${fmtInt(old.protein)} g</small>` : '—'}</dd></div>
+      <div><dt>Weight trend</dt><dd class="num">${rate != null ? html`${signed(rate, 1)} <small>${u} a week</small>` : html`<small>needs a few weigh-ins</small>`}</dd></div>
+      <div><dt>Based on</dt><dd class="num">${pre.loggedDays} <small>days,</small> ${pre.usedWeighIns} <small>weigh-ins</small></dd></div>
+    </dl>
+
+    <details class="fold-more"><summary>How this was worked out</summary>
+      <div class="ci-why"><ul>${pre.why.map(w => html`<li>${w}</li>`)}</ul>
+      ${pre.mode === 'adaptive' && pre.observed != null && html`<p class="small muted">Your data alone says about ${fmtInt(pre.observed)} kcal a day
+        (average eaten ${rate != null && rate < 0 ? 'plus' : 'minus'} the energy in your trend change). Tally moves part of the way each week${pre.capped ? `, at most ${CAP} kcal` : ''}.</p>`}</div>
+    </details>
+
+    ${week.n > 0 && html`<div class="ci-week"><span>This week</span><${TallyMarks} n=${week.count.logged} total=${week.n} size=${26} label=${`${week.count.logged} of ${week.n} days logged`} />
+      <b class="num">${week.count.logged} of ${week.n} days logged</b></div>`}
 
     ${t.break && html`<${Note} tone="info" icon="calendar">You’re on a maintenance break until ${shortDate(p.phase.until)}, so calories match your burn.<//>`}
     ${t.maintenance && html`<${Note} tone="good">You’re at your goal weight. These targets hold it, and stay put unless your trend drifts more than about ${units === 'imperial' ? '2 lb' : '1 kg'} above goal.<//>`}

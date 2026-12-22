@@ -9,6 +9,8 @@ import { dataSummary } from '../summary.js';
 import { Sheet, MealPicker, Field, Note, Seg, once, useDirty } from './common.js';
 import { EntryActions } from './entry-actions.js';
 import { Icon } from './icons.js';
+import { placeKey } from '../orders.js';
+import { quickLog } from './quicklog.js';
 import { openSheet, replaceSheet, closeSheet, closeAllSheets } from './nav.js';
 import { fmtInt, fmtG, mealLabel, mealForTime, uid, round } from '../util.js';
 
@@ -311,7 +313,7 @@ export function PhotoSheet({ meal: m0, date: d0, sheetKey }) {
         <button class="btn primary grow" onClick=${() => once(add)}>Add to ${mealLabel(meal)} <span class="btn-sub">${fmtInt(t.kcal)} kcal</span></button>`
     : stage === 'ready' ? html`<button class="btn primary grow" onClick=${run}><${Icon} n="spark" /> Estimate with ${name}</button>` : null;
 
-  return html`<${Sheet} title="Meal photo" footer=${footer}>
+  return html`<${Sheet} className="log-panel" title="Meal photo" footer=${footer}>
     <input ref=${cam} type="file" accept="image/*" capture="environment" hidden onChange=${pick} />
     <input ref=${lib} type="file" accept="image/*" hidden onChange=${pick} />
     ${stage === 'pick' && html`<div class="photo-pick">
@@ -343,19 +345,23 @@ export function PhotoSheet({ meal: m0, date: d0, sheetKey }) {
 // ---------- restaurant ----------
 const BASIS = { official: 'Official nutrition info', third_party: 'Third-party data', estimate: 'Estimate' };
 
-export function RestaurantSheet({ meal: m0, date: d0, sheetKey }) {
+// `place` starts a new order at a restaurant you know. `food` opens an order you've had, to log it again or change it.
+export function RestaurantSheet({ meal: m0, date: d0, place: known = '', food, sheetKey }) {
   const [meal, setMeal] = useState(m0 || mealForTime());
   const date = d0 || S.ui.date;
-  const [place, setPlace] = useState('');
+  const [place, setPlace] = useState(known);
   const [order, setOrder] = useState('');
-  const [stage, setStage] = useState('form');
-  const [res, setRes] = useState(null);
-  const [items, setItems] = useState([]);
-  const [name, setName] = useState('');
+  const [stage, setStage] = useState(food ? 'review' : 'form');
+  const [res, setRes] = useState(food ? { restaurant: food.brand, basis: food.basis, sources: food.sources, notes: '' } : null);
+  const [items, setItems] = useState(() => (food ? editable(food.aiItems || []) : []));
+  const [name, setName] = useState(food?.name || '');
   const [revised, setRevised] = useState(null);
   const [err, setErr] = useState('');
   const ai = aiName();
-  useDirty(sheetKey, stage === 'working' || stage === 'review' ? 'keep' : place.trim() || order.trim() ? true : false);
+  const changed = !!revised || name.trim() !== food?.name || items.some(i => !i.on || i.k !== 1);
+  useDirty(sheetKey, food ? changed : stage === 'working' || stage === 'review' ? 'keep' : (place.trim() !== known || order.trim()) ? true : false);
+  const orderBox = useRef(null);
+  useEffect(() => { if (known) orderBox.current?.focus(); }, []);
 
   async function run() {
     if (!place.trim() || !order.trim()) return toast('Add the restaurant and what you ordered');
@@ -374,28 +380,34 @@ export function RestaurantSheet({ meal: m0, date: d0, sheetKey }) {
     }
   }
   const t = sum(eatenOf(items));
-  const add = () => logAiMeal({
-    kind: 'restaurant', name: name.trim() || 'Restaurant meal', brand: res.restaurant, items, meal, date,
+  // A place you know keeps the name you know it by, so its orders stay together.
+  const brand = known && placeKey(place) === placeKey(known) ? known : res?.restaurant;
+  const again = async () => { await quickLog(food, { meal, date }); S.ui.date = date; S.ui.tab = 'today'; closeAllSheets(); };
+  const add = () => (food && !changed ? again() : logAiMeal({
+    kind: 'restaurant', name: name.trim() || 'Restaurant meal', brand, items, meal, date,
     extra: { basis: res.basis, sources: res.sources, aiNotes: revised?.note || res.notes },
-  });
+  }));
 
-  const footer = stage === 'form' ? html`<button class="btn primary grow" onClick=${run}><${Icon} n="search" /> Look it up</button>`
-    : stage === 'review' ? html`<button class="btn" onClick=${() => setStage('form')}>Back</button>
+  const footer = stage === 'form' && !hasAiKey() ? html`<button class="btn" onClick=${() => openSheet('quick', { meal, date })}>Just add calories</button>
+      <button class="btn primary grow" onClick=${() => openSheet('ai-setup')}>Connect an AI service</button>`
+    : stage === 'form' ? html`<button class="btn primary grow" onClick=${run}><${Icon} n="search" /> Look it up</button>`
+    : stage === 'review' ? html`<button class="btn" onClick=${() => (food ? closeSheet() : setStage('form'))}>Back</button>
         <button class="btn primary grow" onClick=${() => once(add)}>Add to ${mealLabel(meal)} <span class="btn-sub">${fmtInt(t.kcal)} kcal</span></button>` : null;
 
-  return html`<${Sheet} title="Restaurant meal" footer=${footer}>
+  return html`<${Sheet} className="log-panel" title=${food ? 'Order again' : 'Dine out'} footer=${footer}>
     ${stage === 'form' && html`
-      <p class="muted small">${ai} searches the restaurant’s published nutrition info for your exact order.</p>
+      <p class="muted small">${hasAiKey() ? `${ai} looks up your exact order online. Usually 15–40 seconds and a few cents. After that, it’s one tap to log again.`
+        : 'Looking up a new order needs an AI service. Once it’s logged, it’s one tap to log again, with no lookup.'}</p>
       <${Field} label="Restaurant"><input class="input" value=${place} placeholder="e.g. Chipotle" onInput=${e => setPlace(e.currentTarget.value)} /><//>
       <${Field} label="What you ordered" hint="Include size, protein, sides and add-ons, e.g. sauces or extra cheese.">
-        <textarea class="input" rows="3" value=${order} placeholder="e.g. Chicken burrito bowl, white rice, black beans, fajita veggies, mild salsa, cheese"
+        <textarea ref=${orderBox} class="input" rows="3" value=${order} placeholder="e.g. Chicken burrito bowl, white rice, black beans, fajita veggies, mild salsa, cheese"
           onInput=${e => setOrder(e.currentTarget.value)}></textarea>
       <//>
       ${err && html`<${Note} tone="warn">${err}<//>`}`}
     ${stage === 'working' && html`<${Working} title=${`Checking ${place.trim()}’s nutrition info…`} sub=${`${ai} is searching the web. Usually 15–40 seconds.`} />`}
     ${stage === 'review' && html`
       <${Field} label="Meal name"><input class="input" value=${name} onInput=${e => setName(e.currentTarget.value)} /><//>
-      <div class="badges"><span class=${'badge basis-' + res.basis}>${BASIS[res.basis] || res.basis}</span><span class="badge">${res.restaurant}</span>${res.fromCache && html`<span class="badge">Saved lookup · no new charge</span>`}</div>
+      <div class="badges">${res.basis && html`<span class=${'badge basis-' + res.basis}>${BASIS[res.basis] || res.basis}</span>`}<span class="badge">${brand}</span>${res.fromCache && html`<span class="badge">Saved lookup · no new charge</span>`}</div>
       <${MealItems} items=${items} setItems=${setItems} macrosAsSub />
       <${Totals} t=${t} />
       ${revised ? html`<${Revised} r=${{ ...revised, after: t.kcal }} />` : res.notes && html`<${Note} tone="info">${res.notes}<//>`}
@@ -461,7 +473,7 @@ export function AiEntrySheet({ entry, sheetKey }) {
     toast('Removed', { label: 'Undo', fn: () => restoreEntry(e) });
   }
 
-  return html`<${Sheet} title="Edit meal" footer=${html`
+  return html`<${Sheet} className="log-panel" title="Edit meal" footer=${html`
       <button class="btn danger" onClick=${remove} aria-label="Remove entry"><${Icon} n="trash" /></button>
       <button class="btn primary grow" onClick=${() => once(save)}>Save changes <span class="btn-sub">${fmtInt(t.kcal)} kcal</span></button>`}>
     <${Field} label="Meal name"><input class="input" value=${name} onInput=${e => setName(e.currentTarget.value)} /><//>
@@ -556,7 +568,7 @@ export function CoachSheet({ sheetKey }) {
 
   return html`<${Sheet} title=${`Ask ${name}`} full className="coach-sheet" footer=${html`
       <form class="coach-input" onSubmit=${e => { e.preventDefault(); ask(); }}>
-        <input class="input" value=${q} placeholder="Ask about your eating, weight or targets" onInput=${e => setQ(e.currentTarget.value)} enterkeyhint="send" />
+        <input class="input" value=${q} aria-label="Your question" placeholder="Ask about your eating, weight or targets" onInput=${e => setQ(e.currentTarget.value)} enterkeyhint="send" />
         <button class="btn primary" type="submit" disabled=${busy || !q.trim()} aria-label="Send">Ask</button>
       </form>`}>
     ${!shown.length && html`<div class="coach-intro">

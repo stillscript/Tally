@@ -17,8 +17,8 @@ const SID = uid();
 if (history.state?.sheet) history.replaceState(null, '');
 
 const TITLES = {
-  photo: 'Meal photo', restaurant: 'Restaurant lookup', coach: 'Your conversation', label: 'Label entry', quick: 'Quick add',
-  voice: 'Voice entry', 'ai-entry': 'Meal edits', profile: 'Profile edits', targets: 'Target edits', time: 'Time edit',
+  photo: 'Meal photo', restaurant: 'Dine-out order', coach: 'Your conversation', label: 'Label entry', quick: 'Quick add',
+  voice: 'Voice entry', food: 'Food edit', 'ai-entry': 'Meal edits', profile: 'Profile edits', targets: 'Target edits', time: 'Time edit',
 };
 
 export function openSheet(type, props = {}) {
@@ -77,6 +77,7 @@ function toTop() {
 
 export function setTab(tab) {
   closeAllSheets({ saved: false });
+  S.ui.counter = false;
   S.ui.tab = tab;
   emit();
   toTop();
@@ -85,6 +86,7 @@ export function setTab(tab) {
 // Switch tab, then open a sheet there. With history mirroring, wait for pending back navigation first.
 export function goTo(tab, sheet, props = {}) {
   const go = () => {
+    S.ui.counter = false;
     S.ui.tab = tab;
     emit();
     toTop();

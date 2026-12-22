@@ -19,11 +19,19 @@ export async function once(fn, ...args) {
   }
 }
 
-export function Sheet({ title, children, footer, full, className = '', onClose = closeSheet, headerRight }) {
+// `head` replaces the plain title in the header (the Log sheet's meal picker); `title` still names the dialog.
+export function Sheet({ title, head, children, footer, full, className = '', onClose = closeSheet, headerRight }) {
+  const h = useRef(null);
+  // Screen readers start at the sheet's title, and go back to what was tapped when it closes.
+  useEffect(() => {
+    const from = document.activeElement;
+    if (h.current && !h.current.closest('.sheet').contains(from)) h.current.focus({ preventScroll: true });
+    return () => { if (from?.isConnected && (!document.activeElement || document.activeElement === document.body)) from.focus?.({ preventScroll: true }); };
+  }, []);
   return html`<div class="sheet-wrap" onClick=${e => { if (e.target === e.currentTarget) onClose(); }}>
     <section class=${`sheet ${full ? 'full' : ''} ${className}`} role="dialog" aria-modal="true" aria-label=${title || 'Dialog'}>
       <header class="sheet-head">
-        <h2>${title}</h2>
+        <h2 ref=${h} tabindex="-1">${head || title}</h2>
         ${headerRight}
         <button class="icon-btn" onClick=${onClose} aria-label="Close"><${Icon} n="x" /></button>
       </header>
@@ -57,12 +65,14 @@ export function Stepper({ value, onChange, step = 1 }) {
   </div>`;
 }
 
-export function Field({ label, hint, children, className = '' }) {
-  return html`<label class=${'field ' + className}>
-    <span class="field-label">${label}</span>
+// `group` is for a set of buttons (choices, a segmented control). A <label> around buttons would press the first one
+// whenever its text is tapped, so those get a plain group instead.
+export function Field({ label, hint, children, className = '', group }) {
+  const inner = html`<span class="field-label">${label}</span>
     ${children}
-    ${hint && html`<span class="field-hint">${hint}</span>`}
-  </label>`;
+    ${hint && html`<span class="field-hint">${hint}</span>`}`;
+  return group ? html`<div class=${'field ' + className} role="group" aria-label=${label}>${inner}</div>`
+    : html`<label class=${'field ' + className}>${inner}</label>`;
 }
 
 export function NumField({ label, value, onInput, suffix, placeholder, hint, required }) {
@@ -120,12 +130,12 @@ export function RollNumber({ value, format = v => fmtInt(v), duration = 500 }) {
   return format(v);
 }
 
-export function MacroBar({ label, value, target, cls, note }) {
+export function MacroBar({ label, value, target, cls, note, unit = 'g' }) {
   const frac = target > 0 ? Math.min(1, value / target) : 0;
-  const over = cls !== 'protein' && value > target * 1.08;
+  const over = cls !== 'protein' && value > target * 1.1;
   return html`<div class=${'macro ' + cls}>
     <div class="macro-top"><span class="macro-label">${label}</span>
-      <span class="macro-num"><b>${fmtInt(value)}</b> / ${fmtInt(target)} g</span></div>
+      <span class="macro-num"><b>${fmtInt(value)}</b> / ${fmtInt(target)} ${unit}</span></div>
     <div class="bar"><div class=${'bar-fill' + (over ? ' over' : '')} style=${{ width: frac * 100 + '%' }}></div></div>
     ${note && html`<span class="macro-note">${note}</span>`}
   </div>`;

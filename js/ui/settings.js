@@ -46,11 +46,18 @@ function Row({ icon, title, sub, warn, onClick }) {
   </button>`;
 }
 
+// For sorting out layout trouble on folding phones: what the browser says about this screen.
+function screenDetails() {
+  const cs = getComputedStyle(document.documentElement), v = k => cs.getPropertyValue(k).trim() || '0';
+  const seg = window.viewport?.segments?.length || 1;
+  return `Window ${innerWidth} × ${innerHeight} · screen ${self.screen.width} × ${self.screen.height} · edges ${v('--safe-top')} ${v('--side-r')} ${v('--safe-bottom')} ${v('--side-l')} · ${seg} part${seg > 1 ? 's' : ''} · ${isStandalone() ? 'Home Screen app' : 'browser'}`;
+}
+
 export function Settings() {
+  const [screen, setScreen] = useState('');
   const p = S.profile;
   const units = S.settings.units;
   const ai = currentProvider();
-  const region = REGIONS.find(r => r.value === S.settings.region)?.label || 'United States';
   const prefs = [units === 'imperial' ? 'lb' : 'kg', `food notes ${S.settings.tips === false ? 'off' : 'on'}`,
     `celebrations ${S.settings.celebrate === false ? 'off' : 'on'}`].join(' · ');
 
@@ -76,7 +83,7 @@ export function Settings() {
       <${Row} icon="spark" title="AI assistant" onClick=${() => openSheet('ai-setup')}
         sub=${hasAiKey() ? (modelLabel(ai).startsWith(ai.name) ? modelLabel(ai) : `${ai.name} · ${modelLabel(ai)}`) : 'Not connected: photos, restaurants, labels, questions'} />
       <${Row} icon="apple" title="Food data" onClick=${() => openSheet('food-data')}
-        sub=${`${hasUsdaKey() ? 'Personal USDA key' : 'Shared demo key (limited)'} · ${region}`} warn=${!hasUsdaKey()} />
+        sub=${hasUsdaKey() ? 'Your own key: 1,000 lookups an hour' : 'Works now · free key for more scans'} />
     </div>
 
     <div class="menu-group">
@@ -95,10 +102,15 @@ export function Settings() {
       <span>Tally version <b>${self.TALLY_VERSION || '?'}</b></span>
       <button class="link" onClick=${() => openSheet('whats-new')}>What’s new</button>
       <button class="link" onClick=${checkForUpdate}>Check for updates</button>
+      <button class="link" onClick=${() => setScreen(screen ? '' : screenDetails())}>Screen details</button>
       ${!isStandalone() && html`<button class="link" onClick=${showInstallAgain}>Add to Home Screen</button>`}
     </footer>
+    ${screen && html`<p class="muted small num">${screen}</p>`}
   </div>`;
 }
+
+// True where the browser reports the fold (js/fold.js).
+const segments = () => { try { return matchMedia('(horizontal-viewport-segments: 1)').matches; } catch { return false; } };
 
 export function PreferencesSheet() {
   const s = S.settings;
@@ -108,6 +120,11 @@ export function PreferencesSheet() {
       <${Seg} label="Units" value=${s.units} onChange=${v => saveSettings({ units: v })}
         options=${[{ value: 'imperial', label: 'lb' }, { value: 'metric', label: 'kg' }]} />
     </div>
+    <${Field} label="Where you shop" hint="Product search and lighter swaps show what’s sold here.">
+      <select class="input" value=${s.region} onChange=${e => saveSettings({ region: e.currentTarget.value })}>
+        ${REGIONS.map(r => html`<option value=${r.value}>${r.label}</option>`)}
+      </select>
+    <//>
     <div class="field"><span class="field-label">Food notes & lighter swaps</span>
       <${Seg} label="Food notes" value=${s.tips === false ? 'off' : 'on'} onChange=${v => saveSettings({ tips: v === 'on' })} options=${ON_OFF} />
       <span class="field-hint">Short, occasional notes when something is unusually fatty, salty or sugary, and protein-friendly swaps from the same aisle.</span>
@@ -123,12 +140,15 @@ export function PreferencesSheet() {
     </div>
     <div class="field"><span class="field-label">Zero-sugar drinks a day</span>
       <${Seg} label="Zero-sugar drinks a day" value=${s.zeroDrinkLimit ?? 2} onChange=${v => saveSettings({ zeroDrinkLimit: v })} options=${LIMIT_OPTIONS} />
-      <span class="field-hint">Diet and zero-sugar sodas have no calories, so Tally counts them against a daily limit instead, in 12 oz cans. <button class="link" onClick=${() => openSheet('zero-drinks')}>Why?</button></span>
+      <span class="field-hint">Counts diet drinks, in 12 oz cans, against a number you choose. Turn it off any time. <button class="link" onClick=${() => openSheet('zero-drinks')}>Why?</button></span>
     </div>
     <div class="field"><span class="field-label">Scan sound & flash</span>
       <${Seg} label="Scan sound and flash" value=${s.scanFeedback === false ? 'off' : 'on'} onChange=${v => saveSettings({ scanFeedback: v === 'on' })} options=${ON_OFF} />
       <span class="field-hint">A soft tick and a green flash the moment a barcode is read. The tick follows your phone’s silent switch.</span>
     </div>
+    ${touch && segments() && html`<div class="field"><span class="field-label">Open Counter when half open</span>
+      <${Seg} label="Open Counter when half open" value=${s.autoCounter === false ? 'off' : 'on'} onChange=${v => saveSettings({ autoCounter: v === 'on' })} options=${ON_OFF} />
+    </div>`}
     ${touch && html`<div class="field"><span class="field-label">Keep upright</span>
       <${Seg} label="Keep upright" value=${s.keepUpright === false ? 'off' : 'on'} onChange=${v => saveSettings({ keepUpright: v === 'on' }).then(applyUpright)} options=${ON_OFF} />
       <span class="field-hint">Tally stays in portrait when you tilt your phone, so it doesn’t flip around while you scan.</span>
@@ -136,44 +156,71 @@ export function PreferencesSheet() {
   <//>`;
 }
 
+// Getting your own USDA key, one step at a time. The key is checked as soon as it's pasted, stays on this device,
+// and is never part of a backup.
+const KEY_SIGNUP = 'https://api.data.gov/signup/';
+const cleanKey = t => String(t || '').match(/[A-Za-z0-9]{36,64}/)?.[0] || String(t || '').trim();
+
 export function FoodDataSheet() {
-  const [key, setKey] = useState(S.settings.usdaKey || '');
-  const [keyState, setKeyState] = useState(null);
-  async function saveKey() {
-    const k = key.trim();
-    if (!k) {
-      await saveSettings({ usdaKey: '' });
-      setKeyState(null);
-      return toast('Using the shared demo key');
-    }
-    setKeyState('checking');
+  const has = hasUsdaKey();
+  const [change, setChange] = useState(false);
+  const [key, setKey] = useState('');
+  const [state, setState] = useState(null); // checking | bad | net | empty | clip
+  async function check(raw) {
+    const k = cleanKey(raw);
+    setKey(k);
+    if (!k) return setState('empty');
+    if (!/^[A-Za-z0-9_-]{20,}$/.test(k)) return setState('bad');
+    setState('checking');
     const r = await verifyUsdaKey(k);
     if (r.ok || r.code === 'rate') {
       await saveSettings({ usdaKey: k });
-      setKeyState('ok');
-      toast('USDA key saved');
-    } else setKeyState(r.code === 'key' ? 'bad' : 'net');
+      setState(null); setChange(false); setKey('');
+      toast('You’re set: 1,000 lookups an hour');
+    } else setState(r.code === 'key' ? 'bad' : 'net');
   }
+  async function paste() {
+    let t = '';
+    try { t = await navigator.clipboard.readText(); } catch { return setState('clip'); }
+    check(t);
+  }
+  async function forget() {
+    await saveSettings({ usdaKey: '' });
+    toast('Key removed. Using the shared key');
+  }
+  const MSG = {
+    checking: 'Checking with USDA…',
+    bad: 'USDA didn’t accept that key. Copy the whole thing, 40 letters and numbers, and paste it again.',
+    net: 'Couldn’t reach USDA to check it. Try again when you’re online.',
+    empty: 'Nothing to paste yet. Copy the key from the sign-up page or the email first.',
+    clip: 'Your phone didn’t allow pasting. Touch and hold the box below, then tap Paste.',
+  };
   return html`<${Sheet} title="Food data">
-    <p class="small">Barcodes are checked against <b>USDA FoodData Central</b> (manufacturer label data, the most reliable source for US products) and <b>Open Food Facts</b> (worldwide, community-maintained) at the same time.</p>
-    ${!hasUsdaKey() && html`<${Note} tone="info">You’re on USDA’s shared demo key, which allows only a handful of lookups per hour. A free personal key takes a minute and allows about 1,000 per hour.<//>`}
-    <${Field} label="USDA API key">
-      <span class="input-wrap">
-        <input class="input mono" value=${key} placeholder="Paste your key" autocomplete="off" autocapitalize="off" spellcheck="false"
-          onInput=${e => { setKey(e.currentTarget.value); setKeyState(null); }} />
-      </span>
-    <//>
-    ${keyState === 'bad' && html`<p class="error small">USDA rejected that key. Check it was copied fully.</p>`}
-    ${keyState === 'net' && html`<p class="error small">Couldn’t reach USDA to check the key. Try again when online.</p>`}
-    <div class="row-btns">
-      <button class="btn small primary" onClick=${saveKey} disabled=${keyState === 'checking'}>${keyState === 'checking' ? 'Checking…' : 'Save key'}</button>
-      <a class="btn small ghost" href="https://fdc.nal.usda.gov/api-key-signup/" target="_blank" rel="noopener">Get a free key <${Icon} n="ext" size=${16} /></a>
+    <div class=${'key-now' + (has ? ' ok' : '')}><${Icon} n=${has ? 'checkCircle' : 'key'} size=${24} />
+      ${has ? html`<div><b>Your own key is working</b><small>1,000 lookups an hour, just for you</small></div>`
+        : html`<div><b>Works now, with a shared key</b><small>30 lookups an hour, 50 a day. Your own is free and takes about two minutes.</small></div>`}
     </div>
-    <${Field} label="Where you shop" hint="Product search and lighter swaps only show products sold here.">
-      <select class="input" value=${S.settings.region} onChange=${e => saveSettings({ region: e.currentTarget.value })}>
-        ${REGIONS.map(r => html`<option value=${r.value}>${r.label}</option>`)}
-      </select>
-    <//>
+
+    ${(!has || change) && html`<ol class="key-steps">
+      <li><b>Open the sign-up page</b><p>It’s the US government’s official one. It opens in your browser; come back here after.</p>
+        <a class="btn small" href=${KEY_SIGNUP} target="_blank" rel="noopener">Open sign-up <${Icon} n="ext" size=${16} /></a></li>
+      <li><b>Fill in your name and email</b><p>First name, last name and email are all it needs. Skip the rest and tap Sign up.</p></li>
+      <li><b>Copy your key</b><p>A long mix of letters and numbers, on the next page or in your email. Touch and hold it, then Copy.</p></li>
+      <li><b>Come back and paste it</b>
+        <button class="btn primary" onClick=${paste} disabled=${state === 'checking'}><${Icon} n="key" size=${18} /> ${state === 'checking' ? 'Checking…' : 'Paste key'}</button>
+        ${state && state !== 'checking' && html`<p class="error small" role="alert">${MSG[state]}</p>`}
+        <form class="key-paste" onSubmit=${e => { e.preventDefault(); check(key); }}>
+          <input class="input mono" value=${key} placeholder="or type it here" aria-label="USDA API key" autocomplete="off" autocapitalize="off" spellcheck="false"
+            onInput=${e => { setKey(e.currentTarget.value); setState(null); }} />
+          ${key.trim() && html`<button class="btn" disabled=${state === 'checking'}>Check</button>`}
+        </form></li>
+    </ol>`}
+    ${has && !change && html`<div class="row-btns"><button class="btn small" onClick=${() => setChange(true)}>Replace key</button>
+      <button class="btn small ghost" onClick=${forget}>Remove</button></div>`}
+    <p class="muted small">Your key stays on this phone and isn’t included in backups. Don’t post it publicly: USDA turns off keys it finds shared.</p>
+
+    <details class="fold-more"><summary>Where food facts come from</summary>
+      <p class="small">Tally looks foods up in <b>USDA FoodData Central</b> (lab tests and manufacturer labels) and <b>Open Food Facts</b> (worldwide, kept up by volunteers), both at once.</p></details>
   <//>`;
 }
 
@@ -261,7 +308,8 @@ export function TargetsSheet({ sheetKey }) {
 
   async function save() {
     const v = { kcal: num(t.kcal), protein: num(t.protein), carbs: num(t.carbs), fat: num(t.fat) };
-    if (Object.values(v).some(x => !(x >= 0)) || v.kcal < 800) return toast('Check the numbers');
+    if (Object.values(v).some(x => !(x >= 0)) ) return toast('Check the numbers');
+    if (v.kcal < 800) return toast('That’s very low. Under 800 kcal a day needs a doctor’s supervision');
     const targets = { ...v, floored: false, maintenance: false };
     await recordTargetChange(p.targets, targets, 'manual');
     await saveProfile({ ...p, manualTargets: true, targets });
@@ -294,6 +342,6 @@ export function TargetsSheet({ sheetKey }) {
       Macros add up to ${fmtInt(macroKcal)} kcal.
       ${Math.abs(macroKcal - (num(t.kcal) || 0)) > 60 && html` <button class="link" onClick=${fillCarbs}>Balance with carbs</button>`}
     </p>
-    <p class="muted small">Setting targets by hand turns off automatic adjustments. The weekly check-in will still show your estimated burn.</p>
+    <p class="muted small">Your numbers stay put until you change them. The weekly check-in still shows your estimated burn.</p>
   <//>`;
 }

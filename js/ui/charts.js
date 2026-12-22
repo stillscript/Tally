@@ -91,7 +91,6 @@ function Frame({ height, label, tone = '', n = 0, indexAt, draw, tip, className 
   useEffect(() => () => clearTimeout(timer.current), []);
   const scrub = n > 0 && !!indexAt && !!tip;
   const at = e => clamp(indexAt(localX(e, ref.current), w), 0, n - 1);
-  const hideSoon = () => { clearTimeout(timer.current); timer.current = setTimeout(() => setAct(null), 1800); };
   const on = !scrub ? {} : {
     tabIndex: 0,
     onPointerDown: e => {
@@ -102,7 +101,7 @@ function Frame({ height, label, tone = '', n = 0, indexAt, draw, tip, className 
       setAct(at(e));
     },
     onPointerMove: e => { if (down.current || e.pointerType === 'mouse') setAct(at(e)); },
-    onPointerUp: e => { down.current = false; if (e.pointerType !== 'mouse') hideSoon(); },
+    onPointerUp: () => { down.current = false; }, // the reading stays until you tap elsewhere
     onPointerCancel: () => { down.current = false; setAct(null); }, // the page started scrolling
     onPointerLeave: e => { if (e.pointerType === 'mouse' && !down.current) setAct(null); },
     onKeyDown: e => {
@@ -147,13 +146,15 @@ const RefLine = ({ y, x0, x1, text, cls = 'target', below, align = 'end' }) => h
   ${text && html`<text class="ck-label ref" x=${align === 'start' ? x0 + 2 : x1} y=${f1(below ? y + 13 : y - 5)} text-anchor=${align}>${text}</text>`}
 </g>`;
 
-// Latest point: dot r4 with a 2px surface ring, and its value.
-function LastDot({ x, y, text, top }) {
-  const up = y - 12 > top + 8;
+// Latest point: dot r4 with a 2px surface ring, and its value, set just clear of the line on whichever side is nearer.
+function LastDot({ x, y, text, top, bottom, pts = [] }) {
+  const near = [y, ...pts.filter(p => p[1] != null && p[0] > x - 52).map(p => p[1])];
+  const above = Math.min(...near) - 10, below = Math.max(...near) + 18;
+  const ty = above < top + 8 || (below < bottom - 2 && below - y < y - above + 4) ? below : above;
   return html`<g class="ck-last">
     <circle cx=${f1(x)} cy=${f1(y)} r="6" class="ring" />
     <circle cx=${f1(x)} cy=${f1(y)} r="4" class="dot" />
-    ${text && html`<text class="ck-label strong" x=${f1(x - 8)} y=${f1(up ? y - 10 : y + 18)} text-anchor="end">${text}</text>`}
+    ${text && html`<text class="ck-label strong" x=${f1(x - 8)} y=${f1(ty)} text-anchor="end">${text}</text>`}
   </g>`;
 }
 
@@ -171,7 +172,8 @@ function Bar({ x, w, y0, y1, cls, i }) {
 
 // ---------- WeightChart ----------
 // range: 7 | 30 | 90 | 'all' (days). `series`, `goalKg` and `units` are optional overrides (3.x callers passed them).
-export function WeightChart({ range = 30, series: given, goalKg, units, height = 200 }) {
+// `until`: a finish date; the chart then runs on to it with a dashed line down to the goal.
+export function WeightChart({ range = 30, series: given, goalKg, units, height = 200, until }) {
   const id = useId();
   units = units || S.settings.units;
   goalKg = goalKg ?? S.profile?.goalWeightKg;
@@ -185,17 +187,19 @@ export function WeightChart({ range = 30, series: given, goalKg, units, height =
   }
   const dv = kg => toDisplayWeight(kg, units);
   const start = series[0].date;
-  const end = given || days === 'all' ? series[series.length - 1].date : todayKey();
+  const seen = given || days === 'all' ? series[series.length - 1].date : todayKey();
+  const ahead = until && until > seen && goalKg != null ? until : null;
+  const end = ahead || seen;
   const span = Math.max(1, daysBetween(start, end));
   const vals = series.flatMap(s => (s.real ? [dv(s.kg), dv(s.trend)] : [dv(s.trend)]));
   let lo = Math.min(...vals), hi = Math.max(...vals);
   const goal = goalKg != null ? dv(goalKg) : null;
-  const showGoal = goal != null && goal >= lo - Math.max(hi - lo, 1) * 0.6 && goal <= hi + Math.max(hi - lo, 1);
+  const showGoal = goal != null && (ahead || goal >= lo - Math.max(hi - lo, 1) * 0.6 && goal <= hi + Math.max(hi - lo, 1));
   if (showGoal) { lo = Math.min(lo, goal); hi = Math.max(hi, goal); }
   const ticks = niceTicks(lo, hi, 4);
   const last = series[series.length - 1];
   const change = dv(last.trend) - dv(series[0].trend);
-  const label = `Weight trend: ${round(dv(last.trend), 1)} ${u}, ${change <= 0 ? 'down' : 'up'} ${round(Math.abs(change), 1)} ${u} over ${span} days`;
+  const label = `Weight trend: ${round(dv(last.trend), 1)} ${u}, ${change <= 0 ? 'down' : 'up'} ${round(Math.abs(change), 1)} ${u} over ${daysBetween(start, seen)} days`;
 
   const T = 14, B = 24, R = 10;
   const L = gutter(ticks.ticks.map(v => fmtTick(v, ticks.step)));
@@ -204,7 +208,7 @@ export function WeightChart({ range = 30, series: given, goalKg, units, height =
     const y = linear(ticks.lo, ticks.hi, height - B, T);
     return { x, y };
   };
-  const indexAt = (px, w) => Math.round(((px - L) / (w - L - R)) * span); // series is one point per day from `start`
+  const indexAt = (px, w) => Math.min(series.length - 1, Math.round(((px - L) / (w - L - R)) * span)); // series is one point per day from `start`
 
   const draw = (w, act) => {
     const { x, y } = geo(w);
@@ -219,12 +223,13 @@ export function WeightChart({ range = 30, series: given, goalKg, units, height =
       <path class="ck-area" d=${areaPath(pts, height - B)} fill=${`url(#${id})`} />
       ${series.map(s => s.real && html`<circle key=${s.date} class="ck-raw" cx=${f1(x(s.date))} cy=${f1(y(dv(s.kg)))} r="2.5" />`)}
       <path class="ck-line draw" d=${linePath(pts)} pathLength="1" />
+      ${ahead && html`<line class="ck-ahead" x1=${f1(x(last.date))} y1=${f1(y(dv(last.trend)))} x2=${f1(x(ahead))} y2=${f1(y(goal))} />`}
       ${a && html`<g class="ck-cursor">
         <line x1=${f1(x(a.date))} x2=${f1(x(a.date))} y1=${T} y2=${height - B} />
         ${a.real && html`<circle class="ck-raw on" cx=${f1(x(a.date))} cy=${f1(y(dv(a.kg)))} r="3.5" />`}
         <circle class="ck-hit" cx=${f1(x(a.date))} cy=${f1(y(dv(a.trend)))} r="4.5" />
       </g>`}
-      ${!a && html`<${LastDot} x=${x(last.date)} y=${y(dv(last.trend))} top=${T} text=${round(dv(last.trend), 1).toFixed(1)} />`}
+      ${!a && html`<${LastDot} x=${x(last.date)} y=${y(dv(last.trend))} top=${T} bottom=${height - B} pts=${pts} text=${round(dv(last.trend), 1).toFixed(1)} />`}
       <${XLabels} marks=${marks} x0=${L} x1=${w - R} y=${height - 6} />`;
   };
   const tip = (i, w) => {
@@ -381,7 +386,7 @@ export function MacroHistory({ days = 30, metric = 'protein', height = 180, summ
         : html`<rect key=${it.date} class="ck-empty" x=${f1(g.cx(i) - g.bw / 2)} y=${f1(g.base - Math.min(g.bw, 4))} width=${f1(g.bw)} height=${f1(Math.min(g.bw, 4))} rx=${f1(Math.min(g.bw, 4) / 2)} />`)}
       <${RefLine} y=${g.y(target)} x0=${L} x1=${w - R} text=${`Target ${key === 'p' ? target + ' g' : fmtInt(target)}`} below=${g.y(target) - 18 < T} align=${avg ? 'start' : 'end'} />
       ${avg && html`<path class="ck-line avg draw" d=${linePath(pts)} pathLength="1" />`}
-      ${avg && li >= 0 && act == null && html`<${LastDot} x=${pts[li][0]} y=${pts[li][1]} top=${T} text=${key === 'p' ? Math.round(avg[li]) + ' g' : fmtInt(avg[li])} />`}
+      ${avg && li >= 0 && act == null && html`<${LastDot} x=${pts[li][0]} y=${pts[li][1]} top=${T} bottom=${height - B} pts=${pts} text=${key === 'p' ? Math.round(avg[li]) + ' g' : fmtInt(avg[li])} />`}
       <${XLabels} marks=${barMarks(items, weekly, g.cx)} x0=${L} x1=${w - R} y=${height - 6} />`;
   };
   const indexAt = (px, w) => Math.floor((px - L) / ((w - L - R) / n));

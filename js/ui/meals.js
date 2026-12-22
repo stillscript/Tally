@@ -18,12 +18,13 @@ function scaleItem(i, k) {
 }
 
 // Log every item of a saved meal at once.
-export async function logSavedMeal(m, { meal, date, factor = 1 }) {
+export async function logSavedMeal(m, { meal, date, factor = 1, quiet = false }) {
   const made = await addEntries(m.items.map(i => ({ ...scaleItem(i, factor), date, meal })));
   await updateMealTemplate({ ...m, usedAt: Date.now() });
   S.ui.date = date;
   const kcal = made.reduce((s, e) => s + e.n.kcal, 0);
-  toast(`Added ${m.name} · ${fmtInt(kcal)} kcal`, { label: 'Undo', fn: () => made.forEach(e => deleteEntry(e.id)) });
+  if (!quiet) toast(`Added ${m.name} · ${fmtInt(kcal)} kcal`, { label: 'Undo', fn: () => made.forEach(e => deleteEntry(e.id)) });
+  return made;
 }
 
 function ItemList({ items }) {
@@ -51,7 +52,7 @@ export function SaveMealSheet({ date, meal }) {
   <//>`;
 }
 
-export function MealTemplateSheet({ id, meal: m0, date: d0 }) {
+export function MealTemplateSheet({ id, meal: m0, date: d0, fromLog }) {
   const m = S.meals.find(x => x.id === id);
   const [meal, setMeal] = useState(m0 || mealForTime());
   const [factor, setFactor] = useState('1');
@@ -63,7 +64,11 @@ export function MealTemplateSheet({ id, meal: m0, date: d0 }) {
 
   async function add() {
     if (name.trim() && name.trim() !== m.name) await updateMealTemplate({ ...m, name: name.trim() });
-    await logSavedMeal(S.meals.find(x => x.id === id), { meal, date, factor: k });
+    const made = await logSavedMeal(S.meals.find(x => x.id === id), { meal, date, factor: k });
+    if (fromLog) { // back to the Log sheet, with these on the Plate
+      S.ui.plate = [...(S.ui.plate || []), ...made.map(e => e.id)];
+      return closeSheet({ saved: true });
+    }
     S.ui.tab = 'today';
     closeAllSheets();
   }
@@ -74,11 +79,11 @@ export function MealTemplateSheet({ id, meal: m0, date: d0 }) {
     closeSheet({ saved: true });
   }
 
-  return html`<${Sheet} title="Saved meal" footer=${html`
+  return html`<${Sheet} className="log-panel" title="Saved meal" footer=${html`
       <button class="btn danger" onClick=${remove} aria-label="Delete saved meal"><${Icon} n="trash" /></button>
       <button class="btn primary grow" onClick=${() => once(add)}>Add to ${mealLabel(meal)} <span class="btn-sub">${fmtInt(total(items).kcal)} kcal</span></button>`}>
     <${Field} label="Name"><input class="input" value=${name} onInput=${e => setName(e.currentTarget.value)} /><//>
-    <${Field} label="Portion">
+    <${Field} label="Portion" group>
       <${Seg} small label="Portion" value=${factor} onChange=${setFactor}
         options=${[{ value: '0.5', label: '½×' }, { value: '1', label: '1×' }, { value: '1.5', label: '1½×' }, { value: '2', label: '2×' }]} />
     <//>

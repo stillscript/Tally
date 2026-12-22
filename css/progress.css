@@ -30,7 +30,7 @@
 .ck-area { opacity: 1; }
 .ck-stop-a { stop-color: var(--ck-c); stop-opacity: .22; }
 .ck-stop-b { stop-color: var(--ck-c); stop-opacity: 0; }
-.ck-raw { fill: var(--text-3); opacity: .5; }
+.ck-raw { fill: var(--text-3); opacity: .7; }
 .ck-raw.on { fill: var(--text); opacity: 1; }
 
 .ck-ref line { stroke: var(--text-2); stroke-width: 1; stroke-dasharray: 4 4; opacity: .8; }

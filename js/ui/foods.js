@@ -10,7 +10,7 @@ import { openSheet } from './nav.js';
 import { nameParts } from '../foodicon.js';
 import { fmtInt, fmtG, mealForTime, todayKey } from '../util.js';
 
-const VIEWS = [{ value: 'recent', label: 'Recent' }, { value: 'meals', label: 'Saved meals' }, { value: 'mine', label: 'My foods' }];
+const VIEWS = [{ value: 'meals', label: 'Saved meals' }, { value: 'mine', label: 'My foods' }, { value: 'recent', label: 'All logged' }];
 const MINE = new Set(['custom', 'label', 'ai', 'ai-restaurant']);
 
 function per(food) {
@@ -41,7 +41,7 @@ function FoodItem({ food, count, actions }) {
 }
 
 export function Foods() {
-  const [view, setView] = useState(S.ui.foodsView || 'recent');
+  const [view, setView] = useState(S.ui.foodsView || (S.meals.length ? 'meals' : 'recent'));
   const [q, setQ] = useState('');
   const pick = v => { S.ui.foodsView = v; setView(v); };
   const counts = useMemo(() => logCounts(), [S.entries]);
@@ -104,7 +104,7 @@ export function Foods() {
           ${btn('trash', 'Delete saved meal', () => removeMeal(m))}
         </div>`;
       }) : html`<div class="lib-empty"><span class="lib-empty-ico">🥡</span><b>${q ? 'No matches' : 'No saved meals yet'}</b>
-          <p>${q ? 'Try another word.' : 'On Today, tap the bookmark on any meal with two or more foods to save it for one-tap logging.'}</p></div>`}
+          <p>${q ? 'Try another word.' : 'On Today, open a meal with two or more foods and tap Save meal. It’s one tap to log after that.'}</p></div>`}
     </section>`}
 
     ${view === 'mine' && html`<section class="card lib">

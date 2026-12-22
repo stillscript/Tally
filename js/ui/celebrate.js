@@ -106,3 +106,10 @@ export function previewCelebration() {
   burst('big', theme);
   cheer(`Protein goal hit!${theme.word ? ` ${theme.shapes[0] || ''} ${theme.word}` : ''}`);
 }
+
+// A weight milestone passed (js/finish.js finds it): once, on Progress.
+export function celebrateMilestone(m) {
+  if (S.settings.celebrate === false) return;
+  const unit = S.settings.units === 'imperial' ? 'lb' : 'kg';
+  setTimeout(() => { burst('big', holidayTheme()); cheer(m.kind === 'goal' ? 'You reached your goal!' : m.kind === 'half' ? 'Halfway there!' : `Under ${m.v} ${unit}!`); }, 400);
+}

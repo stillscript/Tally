@@ -97,21 +97,22 @@
 @keyframes ic-ring { from { stroke-dashoffset: var(--len); } to { stroke-dashoffset: var(--off); } }
 
 .ic-card.k-tip { background: var(--tone-soft); box-shadow: none; }
+.k-tip .ic-basis { color: var(--text-2); }
 .ic-bulb { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: var(--r-pill); color: var(--tone); background: var(--surface); }
 
 .ic-card.k-record {
   background:
-    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 60%),
-    linear-gradient(180deg, var(--accent-soft), var(--surface));
-  box-shadow: var(--shadow-card), inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--celebrate) 22%, transparent), transparent 60%),
+    linear-gradient(180deg, color-mix(in srgb, var(--celebrate) 13%, var(--surface)), var(--surface));
+  box-shadow: var(--shadow-card), inset 0 0 0 1px color-mix(in srgb, var(--celebrate) 22%, transparent);
 }
 .ic-medal {
   display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: var(--r-pill);
-  color: var(--accent-ink); background: var(--accent);
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--celebrate-ink); background: var(--celebrate);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--celebrate) 18%, transparent);
   animation: ic-pop var(--d-celebrate) var(--spring) both;
 }
-.k-record .ic-big { color: var(--accent); font-size: 40px; }
+.k-record .ic-big { color: var(--celebrate); font-size: 40px; }
 @keyframes ic-pop { from { transform: scale(.4); opacity: 0; } }
 
 /* dots: a calendar strip or grid */

@@ -91,7 +91,7 @@ export function VoiceSheet({ meal: m0, date: d0, sheetKey }) {
     if (!count) return toast('Nothing to add yet');
     for (const i of foodItems) await upsertFood({ ...i.food, last: i.ai ? { qty: 1, unit: 's0' } : i.food.last });
     const made = foodItems.length ? await addEntries(foodItems.map(i => entryFor(i, { date, meal }))) : [];
-    for (const i of mealItems) await logSavedMeal(i.meal, { meal, date, factor: i.qty });
+    for (const i of mealItems) made.push(...await logSavedMeal(i.meal, { meal, date, factor: i.qty, quiet: true }));
     S.ui.date = date;
     S.ui.tab = 'today';
     if (made.length) toast(`Added ${made.length} item${made.length > 1 ? 's' : ''} to ${mealLabel(meal)} · ${fmtInt(total)} kcal`, { label: 'Undo', fn: () => made.forEach(e => deleteEntry(e.id)) });
@@ -105,14 +105,14 @@ export function VoiceSheet({ meal: m0, date: d0, sheetKey }) {
     <span class="ai-kcal">${fmtInt(kcalOf(i))}</span>
   </div>`;
 
-  return html`<${Sheet} title="Say what you ate" footer=${html`
+  return html`<${Sheet} className="log-panel" title="Say what you ate" footer=${html`
       <button class="btn primary grow" onClick=${() => once(add)} disabled=${!count}>Add to ${mealLabel(meal)} ${count ? html`<span class="btn-sub">${count} item${count > 1 ? 's' : ''} · ${fmtInt(total)} kcal</span>` : ''}</button>`}>
     ${Recognition && html`<div class="voice-mic">
       <button class=${'mic-btn' + (listening ? ' live' : '')} onClick=${listen} aria-label=${listening ? 'Stop listening' : 'Start listening'}>
         <${Icon} n="mic" size=${30} /></button>
       <span class="muted small">${listening ? 'Listening… tap to stop' : text ? 'Tap to add more' : 'Tap and say what you ate'}</span>
     </div>`}
-    <textarea class="input voice-text" rows="2" value=${text} onInput=${e => { setText(e.currentTarget.value); setAiItems([]); }}
+    <textarea class="input voice-text" aria-label="What you ate" rows="2" value=${text} onInput=${e => { setText(e.currentTarget.value); setAiItems([]); }}
       placeholder=${Recognition ? 'e.g. two eggs, a slice of toast and a black coffee' : 'Type or use your keyboard’s mic: “two eggs and a banana”'}></textarea>
     ${err && html`<p class="error small">${err}</p>`}
 

@@ -62,12 +62,14 @@ function rank(list, q, getName, getAliases, limit) {
     .map(r => r.x);
 }
 
+// Yours first: anything you've logged or made, including built-in foods you've had. The rest of the built-ins follow.
 export function searchLocal(q) {
-  const commonIds = new Set(commonFoods().map(f => f.id));
-  const yours = [...S.foods.values()].filter(f => !commonIds.has(f.id));
+  const yours = [...S.foods.values()];
+  const nameKey = f => `${f.name}|${f.brand || ''}`.toLowerCase();
+  const names = new Set(yours.map(nameKey));
   return {
-    common: rank(commonFoods(), q, f => f.name, f => f.aliases || [], 8),
+    common: rank(commonFoods().filter(f => !S.foods.has(f.id) && !names.has(nameKey(f))), q, f => f.name, f => f.aliases || [], 8),
     meals: rank(S.meals, q, m => m.name, m => m.items.map(i => i.name), 5),
-    yours: rank(yours, q, f => `${f.name} ${f.brand || ''}`, () => [], 10),
+    yours: rank(yours, q, f => `${f.name} ${f.brand || ''}`, f => f.aliases || [], 10),
   };
 }

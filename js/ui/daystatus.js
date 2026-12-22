@@ -11,19 +11,18 @@ const OPTIONS = [
   { id: 'fasted', icon: 'moon', label: 'Fasted', sub: 'Ate nothing, or close to it' },
 ];
 
-function pillFor({ status, explicit }, isToday) {
-  if (explicit && status === 'complete') return { cls: 'done', icon: 'check', text: 'Day complete' };
-  if (explicit && status === 'partial') return { cls: 'partial', icon: 'list', text: 'Partly logged' };
-  if (explicit && status === 'fasted') return { cls: 'fasted', icon: 'moon', text: 'Fasted day' };
-  if (status === 'complete') return { cls: 'auto', icon: 'checkCircle', text: 'Mark day complete' };
-  return { cls: 'auto', icon: 'checkCircle', text: isToday ? 'Mark day complete' : 'Mark this day' };
+function pillFor({ status, explicit }) {
+  if (explicit && status === 'complete') return { cls: 'done', icon: 'check', text: 'Complete' };
+  if (explicit && status === 'partial') return { cls: 'partial', icon: 'list', text: 'Partial' };
+  if (explicit && status === 'fasted') return { cls: 'fasted', icon: 'moon', text: 'Fasted' };
+  return { cls: 'auto', icon: 'checkCircle', text: 'Mark day' };
 }
 
 // Room on screen below and above the pill. (Keep upright turns the page, so these use the page's own layout.)
 const MENU_H = 250; // about how tall the menu is
 // The tab bar floats at the bottom except where it's a rail at the side (wide screens, a phone-size window held sideways).
 const RAIL = matchMedia('(min-width: 860px) and (min-height: 500px), (orientation: landscape) and (max-height: 499.98px)');
-const barSpace = () => (RAIL.matches && !turned() ? 8 : 90);
+const barSpace = () => (RAIL.matches && !turned() ? (document.querySelector('.today-side .log-bar') ? 88 : 8) : 90);
 const turned = () => /upright-/.test(document.documentElement.className);
 const pageTop = el => { let y = 0; for (let n = el; n; n = n.offsetParent) y += n.offsetTop; return y; };
 const scroller = () => document.querySelector('main.screen');
@@ -53,7 +52,7 @@ export function DayStatus({ date }) {
   const info = dayStatusInfo(date);
   // Today with nothing logged yet: nothing to mark (unless already marked, e.g. fasted).
   if (date === today && info.status === 'unlogged' && !info.explicit) return null;
-  const pill = pillFor(info, date === today);
+  const pill = pillFor(info);
   const current = info.explicit ? info.status : null;
 
   async function choose(id) {
@@ -62,7 +61,7 @@ export function DayStatus({ date }) {
   }
 
   return html`<span class="daystatus" ref=${wrap}>
-    <button type="button" class=${'pill ds-pill ' + pill.cls} aria-haspopup="menu" aria-expanded=${open}
+    <button type="button" class=${'st-cell ds-pill ' + pill.cls} aria-label=${info.explicit ? `Day marked ${pill.text.toLowerCase()}. Change` : 'Mark this day complete, partial or fasted'} aria-haspopup="menu" aria-expanded=${open}
       onClick=${e => { if (!open) { const below = roomBelow(e.currentTarget); setUp(below < MENU_H && roomAbove(e.currentTarget) > below); } setOpen(!open); }}>
       <${Icon} n=${pill.icon} size=${18} filled=${info.explicit} />
       <span>${pill.text}</span>

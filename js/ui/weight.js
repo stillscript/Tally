@@ -1,10 +1,10 @@
 import { html, useState } from '../preact.js';
 import { S, setWeight, deleteWeight, toast } from '../store.js';
-import { latestTrendKg } from '../goals.js';
+import { latestTrendKg, weightSeries } from '../goals.js';
 import { Sheet, NumField, Field, once } from './common.js';
 import { Icon } from './icons.js';
 import { closeSheet } from './nav.js';
-import { num, round, todayKey, toDisplayWeight, fromDisplayWeight, wUnit, fmtW } from '../util.js';
+import { num, round, todayKey, addDays, toDisplayWeight, fromDisplayWeight, wUnit, fmtW } from '../util.js';
 
 export function WeightSheet({ date: d0 }) {
   const units = S.settings.units;
@@ -18,7 +18,9 @@ export function WeightSheet({ date: d0 }) {
     const kg = v != null ? fromDisplayWeight(v, units) : null;
     if (!(kg > 25 && kg < 350)) return toast('Enter your weight');
     await setWeight(date, kg);
-    toast('Weight saved');
+    const s = weightSeries(), now = s.at(-1), week = s.findLast(x => x.date <= addDays(todayKey(), -7));
+    const d = week && now ? toDisplayWeight(now.trend - week.trend, units) : null;
+    toast(d == null ? 'Weight saved' : `Saved. Trend ${fmtW(now.trend, units)} · ${Math.abs(d) < 0.05 ? 'steady' : `${Math.abs(d).toFixed(1)} ${d < 0 ? 'down' : 'up'}`} this week`);
     closeSheet({ saved: true });
   }
   async function remove() {
@@ -44,6 +46,6 @@ export function WeightSheet({ date: d0 }) {
         setVal(w ? String(round(toDisplayWeight(w.kg, units), 1)) : '');
       }} />
     <//>
-    <p class="muted small">Best practice: weigh in the morning, after the bathroom, before eating. Daily numbers bounce around with water and salt — Tally follows the smoothed trend${S.weights.length ? `, currently ${fmtW(latestTrendKg(), units)} ${wUnit(units)}` : ''}.</p>
+    <p class="muted small">Weigh in whenever you like; mornings are steadiest. Tally follows the smoothed trend${S.weights.length ? `, currently ${fmtW(latestTrendKg(), units)} ${wUnit(units)}` : ''}.</p>
   <//>`;
 }

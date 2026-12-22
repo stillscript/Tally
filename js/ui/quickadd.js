@@ -40,7 +40,7 @@ export function QuickAddSheet({ meal: m0, date: d0, entry, sheetKey }) {
     toast('Removed', { label: 'Undo', fn: () => restoreEntry(e) });
   }
 
-  return html`<${Sheet} title=${entry ? 'Edit quick add' : 'Quick add'} footer=${html`
+  return html`<${Sheet} className="log-panel" title=${entry ? 'Edit quick add' : 'Quick add'} footer=${html`
       ${entry && html`<button class="btn danger" onClick=${remove} aria-label="Remove"><${Icon} n="trash" /></button>`}
       <button class="btn primary grow" onClick=${() => once(save)}>${entry ? 'Save changes' : `Add to ${mealLabel(meal)}`}</button>`}>
     <${Field} label="Name (optional)">

@@ -4,6 +4,7 @@ import { S, saveSettings } from '../store.js';
 import { zeroDrinksOn, zeroDrinkLimit, fmtCans, caffeineOn, CAFFEINE_LIMIT } from '../drinks.js';
 import { Sheet, Seg } from './common.js';
 import { Icon } from './icons.js';
+import { TallyMarks } from './tally.js';
 import { openSheet } from './nav.js';
 import { fmtInt, todayKey, prettyDate } from '../util.js';
 
@@ -11,15 +12,16 @@ export const LIMIT_OPTIONS = [
   { value: 0, label: 'Off' }, { value: 1, label: '1' }, { value: 2, label: '2' }, { value: 3, label: '3' },
 ];
 
-export function DrinksPill({ date }) {
+// Today's status strip: marks for each drink, faint ones for what's left of the limit.
+export function DrinksCell({ date }) {
   const limit = zeroDrinkLimit();
   const c = zeroDrinksOn(date);
   if (!limit || c < 0.05) return null;
   const state = c > limit + 0.05 ? ' over' : c > limit - 0.05 ? ' at' : '';
-  return html`<button class=${'pill drinks-pill' + state} onClick=${() => openSheet('zero-drinks', { date })}
+  const part = Math.abs(c - Math.round(c)) > 0.05;
+  return html`<button class=${'st-cell drinks' + state} onClick=${() => openSheet('zero-drinks', { date })}
     aria-label=${`${fmtCans(c)} of ${limit} zero-sugar drinks. What counts and why`}>
-    <${Icon} n="can" size=${18} />
-    <span><b>${fmtCans(c)}</b>/${limit} zero-sugar</span>
+    <${Icon} n="can" size=${18} /><${TallyMarks} n=${c} total=${limit} limit=${limit} size=${15} />${part && html`<b class="num">${fmtCans(c)}</b>`}
   </button>`;
 }
 

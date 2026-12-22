@@ -166,14 +166,17 @@ export const countsForBurn = s => s === 'complete' || s === 'fasted';
 export const isLoggedDay = (d, targetKcal) => dayStatus(d, targetKcal) === 'complete';
 
 // ---------- weight trend ----------
-// Exponentially smoothed trend (α = 0.1, as in The Hacker's Diet / Happy Scale), seeded from the median
-// of the first 3 weigh-ins so one odd first reading doesn't skew weeks of trend.
-// Missing days are linearly interpolated so gaps don't distort the line.
+// Double-smoothed trend: an exponential average (α = 0.1) smooths out daily water, but on its own it trails a steady
+// change by about 9 days, which read a pound or so heavy during weight loss. Smoothing it a second time measures that
+// lag so it can be taken back out (2 × first − second). Seeded from the median of the first 3 weigh-ins so one odd
+// first reading doesn't skew weeks of trend. Missing days are linearly interpolated so gaps don't distort the line.
 export function weightSeries(weights = S.weights) {
   if (!weights.length) return [];
   const alpha = 0.1;
   const out = [];
-  let trend = median(weights.slice(0, 3).map(w => w.kg));
+  let s1 = median(weights.slice(0, 3).map(w => w.kg)), s2 = s1;
+  const step = kg => { s1 += alpha * (kg - s1); s2 += alpha * (s1 - s2); };
+  const trendNow = () => 2 * s1 - s2;
   for (let i = 0; i < weights.length; i++) {
     const w = weights[i];
     if (i > 0) {
@@ -181,12 +184,12 @@ export function weightSeries(weights = S.weights) {
       const gap = daysBetween(prev.date, w.date);
       for (let d = 1; d < gap; d++) {
         const kg = prev.kg + ((w.kg - prev.kg) * d) / gap;
-        trend += alpha * (kg - trend);
-        out.push({ date: addDays(prev.date, d), kg, trend, real: false });
+        step(kg);
+        out.push({ date: addDays(prev.date, d), kg, trend: trendNow(), real: false });
       }
-      trend += alpha * (w.kg - trend);
+      step(w.kg);
     }
-    out.push({ date: w.date, kg: w.kg, trend, real: true });
+    out.push({ date: w.date, kg: w.kg, trend: trendNow(), real: true });
   }
   return out;
 }
@@ -359,7 +362,7 @@ export async function applyCheckIn(pre, accept) {
     avgIntake: pre.avgIntake, slopeKgPerWeek: pre.slopeKgPerWeek, accepted: accept,
     observed: pre.observed, confidence: pre.confidence, completeDays: pre.completeDays, fastedDays: pre.fastedDays,
     partialDays: pre.partialDays, weighIns: pre.usedWeighIns, early: !!pre.early,
-    prevTargets: prev, targets: after, goalKg: p.goalWeightKg,
+    prevTargets: prev, targets: after, goalKg: p.goalWeightKg, finish: projection(today).date || null,
     phase: onBreak(p, today) ? 'break' : after?.maintenance ? 'maintenance' : 'cut',
   }].slice(-60);
   await saveMeta({ lastCheckIn: today, checkIns: log });

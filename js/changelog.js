@@ -2,6 +2,32 @@
 // and bump the number in version.js to match.
 export const CHANGELOG = [
   {
+    version: '5.1', date: '2026-12-21',
+    items: [
+      'Dine out is now the first button when you log. It opens on the orders you’ve had before and the places you go: tap + to log one again, with no lookup and no AI cost. Open an order to leave something off or change a portion first.',
+      'A shorter Log screen: the five things you’re most likely having, with everything else under Show all. No more seeing the same foods several times over.',
+      'Restaurant orders you have often now show up in your suggestions on Today and in Counter mode.',
+      'Every color theme retouched in light and dark. Going over target is easy to see in all of them, light mode has more depth, Graphite celebrates in gold, and On track is always green.',
+      'In Blue and Purple, protein has a new color that’s easier to tell from calories, including if you’re color-blind.',
+      'Fixed: the latest weight no longer sits on top of the trend line.',
+    ],
+  },
+  {
+    version: '5.0', date: '2026-12-21',
+    items: [
+      'A new Today. Two rings, calories outside and protein inside, with what’s left in big numbers. One button that already knows which meal you’re on, and your usual foods one tap away. Earlier meals fold to a single line; tap to open.',
+      'Counter mode, for an unfolded iPhone Duo or iPad: prop it up in the kitchen for a ring you can read across the room and big one-tap buttons. The screen stays on while you cook. Tap Counter next to Today.',
+      'Try before you log: on an unfolded screen, open a food and your rings show where it would take you. Change the amount and watch them move.',
+      'Progress starts with your finish date: a realistic range, how your pace compares with your plan, and the next milestone on the way. No weigh-ins? It estimates from your food log.',
+      'A calmer weekly check-in: your new calories first, the reason in a sentence, and the details below if you want them.',
+      'Your own USDA key in four steps, in Settings → Food data. Paste it and Tally checks it for you.',
+      'Faster logging: your usual combinations and saved meals in one list, half and double portions in a tap, and moving a food to another meal is a single tap.',
+      'Your trend weight now keeps up with you. It used to run about nine days behind, so your trend and finish date may shift a little, once. Your weigh-ins and logged days haven’t changed.',
+      'Fixed: tapping a hint in Goal & profile could change your answer; editing an old entry could change its calories; undoing a spoken saved meal missed some items; and a busy food database could look like “not found”.',
+      'Easier to use: bigger touch targets, Save stays above the keyboard, clearer VoiceOver, and goals that stop at a healthy weight.',
+    ],
+  },
+  {
     version: '4.1', date: '2026-12-04',
     items: [
       'Made for iPhone Duo. Folded, Tally is the phone app you know. Unfold it and the same screen grows to fill the space: a bigger ring, roomier lists and wider sheets. Folding and unfolding happen instantly, without reloading, and anything you were typing stays put.',

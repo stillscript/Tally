@@ -4,6 +4,7 @@ import { weekSummary, weekWindow, scoreBand, biggestOpportunity, strongest, olde
 import { weeklyPatterns, proteinFriendlyFoods } from '../insights.js';
 import { Sheet, Note } from './common.js';
 import { Icon } from './icons.js';
+import { TallyMarks } from './tally.js';
 import { openSheet, setTab } from './nav.js';
 import { fmtInt, fmtW, wUnit, parseKey, shortDate, prettyDate } from '../util.js';
 
@@ -17,6 +18,7 @@ function rangeLabel(w) {
     : `${shortDate(w.start)} – ${shortDate(w.end)}`;
 }
 
+const TALLY_LABEL = { logged: 'Days logged', protein: 'Protein goal', calories: 'Calories on target' };
 const partCount = (w, key) => `${w.count[key]}/${w.n}`;
 
 function insight(w) {
@@ -25,7 +27,7 @@ function insight(w) {
       ? 'Your week builds here. Each full day you log fills in a column below.'
       : `Your score appears after ${MIN_DAYS} full days (${w.n} so far). Log your meals each day to fill it in.`;
   }
-  if (w.score >= 90) return 'Locked in: every habit is on track.';
+  if (w.score >= 90 && SCORE_PARTS.every(x => w.frac[x.key] >= 0.85)) return 'Locked in: every habit is on track.';
   const best = strongest(w);
   const opp = biggestOpportunity(w);
   const praise = w.frac[best.key] >= 0.7 && best.key !== opp.key
@@ -87,6 +89,7 @@ export function WeekCard() {
   const band = scoreBand(w.score);
   const units = S.settings.units;
   const t = S.profile.targets;
+  const [open, setOpen] = useState(false);
   const delta = w.score != null && prev.score != null ? w.score - prev.score : null;
 
   return html`<section class="card week-card">
@@ -113,30 +116,24 @@ export function WeekCard() {
       </div>
     </div>
 
-    <div class="score-parts">
-      ${SCORE_PARTS.map(part => html`<button class="part" onClick=${() => openSheet('score-info', { offset })}>
-        <span class="part-top"><span>${part.short}</span><b>${partCount(w, part.key)}</b></span>
-        <span class="part-bar"><span class=${w.frac[part.key] < 0.5 ? 'low' : ''} style=${{ width: w.frac[part.key] * 100 + '%' }}></span></span>
-      </button>`)}
+    <div class="tally-rows">
+      ${SCORE_PARTS.map(part => html`<button class="tally-row" onClick=${() => openSheet('score-info', { offset })} aria-label=${`${part.label}: ${w.count[part.key]} of ${w.n} days`}>
+        <span>${TALLY_LABEL[part.key]}</span><${TallyMarks} n=${w.count[part.key]} total=${w.n} size=${18} />
+        <b class="num">${partCount(w, part.key)}</b></button>`)}
     </div>
+    ${w.avg && html`<p class="week-avg">Averaged <b class="num">${fmtInt(w.avg.kcal)}</b> kcal and <b class="num">${fmtInt(w.avg.p)}</b> g protein a day${w.trendChange != null ? html`; trend ${w.trendChange <= 0 ? 'down' : 'up'} <b class="num">${fmtW(Math.abs(w.trendChange), units)}</b> ${wUnit(units)}` : ''}.</p>`}
 
-    <div class="week-strip">${w.days.map(d => html`<${DayColumn} key=${d.date} d=${d} />`)}</div>
+    ${open ? html`<div class="week-strip">${w.days.map(d => html`<${DayColumn} key=${d.date} d=${d} />`)}</div>
     <div class="strip-legend">
       <span><i class="lg-dot"></i>protein hit</span>
-      <span><i class="lg-line"></i>calorie target (${fmtInt(t.kcal)})</span>
+      <span><i class="lg-line"></i>target ${fmtInt(t.kcal)}</span>
+      ${w.count.under > 0 && html`<span><i class="lg-under"></i>under</span>`}
+      ${w.count.over > 0 && html`<span><i class="lg-over"></i>over</span>`}
     </div>
 
-    <div class="stat-row week-avgs">
-      <div class="stat"><span class="stat-num">${w.avg ? fmtInt(w.avg.kcal) : '—'}</span>
-        <span class="stat-label">avg kcal</span><span class="stat-sub">target ${fmtInt(t.kcal)}</span></div>
-      <div class="stat"><span class="stat-num">${w.avg ? fmtInt(w.avg.p) : '—'}<small>${w.avg ? 'g' : ''}</small></span>
-        <span class="stat-label">avg protein</span><span class="stat-sub">target ${fmtInt(t.protein)}g</span></div>
-      <div class="stat"><span class=${'stat-num ' + (w.trendChange == null ? '' : w.trendChange <= 0 ? 'down' : 'up')}>
-        ${w.trendChange == null ? '—' : `${w.trendChange <= 0 ? '−' : '+'}${fmtW(Math.abs(w.trendChange), units)}`}<small>${w.trendChange == null ? '' : wUnit(units)}</small></span>
-        <span class="stat-label">trend weight</span><span class="stat-sub">${w.trendChange == null ? 'optional: log a weight' : 'over these 7 days'}</span></div>
-    </div>
-
-    ${patterns.length > 0 && html`<div class="week-notes">
+    ` : null}
+    <button class="wi-more" onClick=${() => setOpen(!open)} aria-expanded=${open}>${open ? 'Hide days' : 'See each day'} <${Icon} n=${open ? 'up' : 'down'} size=${16} /></button>
+    ${open && patterns.length > 0 && html`<div class="week-notes">
       <span class="field-label">Patterns</span>
       <div class="stack">${patterns.map(x => html`<${Note} tone=${x.tone}>${x.text}<//>`)}</div>
     </div>`}

@@ -120,7 +120,7 @@ gen({ id: 'protein-days-week', kind: 'dots', topic: 'protein', min: 4, week: tru
     n: lg.length, tone: hits >= 5 ? 'good' : 'info', icon: 'egg',
     title: pickV(ctx, this.id, ['Protein days this week', 'Protein, day by day', 'Days you hit protein']),
     value: `${hits}/${lg.length}`,
-    sub: hits === lg.length ? `Every logged day reached ${fmtInt(ctx.t.protein)} g. That’s how muscle stays put in a cut.`
+    sub: hits === lg.length ? `Every logged day reached your protein goal, ${fmtInt(ctx.t.protein)} g or close to it. That’s how muscle stays put.`
       : hits >= lg.length / 2 ? `${plural(hits, 'day')} at your ${fmtInt(ctx.t.protein)} g target. One more would make it a strong week.`
       : `${plural(hits, 'day')} reached ${fmtInt(ctx.t.protein)} g. A protein-first breakfast is the easiest lift.`,
     data: { dots: ctx.w7.map(x => dot(x, proteinHit(ctx, x))) },
@@ -1016,7 +1016,7 @@ export function nudgeCandidates(date = todayKey(), now = new Date()) {
   }
   // Weekly check-in ready.
   if (goals.checkInDue?.(date)) {
-    out.push({ type: 'checkin', icon: 'spark', tone: 'good', pri: 0.8, text: 'Your weekly check-in is ready. Two minutes to see the week and fine-tune targets.', action: { label: 'Open', sheet: 'checkin' } });
+    out.push({ type: 'checkin', icon: 'spark', tone: 'good', pri: 0.8, text: 'Weekly check-in’s ready.', action: { label: 'Open', sheet: 'checkin' } });
   }
   // A morning with no weigh-in for a week.
   const last = S.weights[S.weights.length - 1];

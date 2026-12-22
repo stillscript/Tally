@@ -1,9 +1,9 @@
 // First-run setup: one question per screen, big tap targets, a live preview of where the pace gets you,
 // and a plan reveal at the end. Answers are kept as you go, so a reload picks up where you left off.
 import { html, useState, useEffect, useRef } from '../preact.js';
-import { S, emit, saveProfile, saveSettings, setWeight, toast } from '../store.js';
+import { S, saveProfile, saveSettings, setWeight } from '../store.js';
 import { formulaTdee, computeTargets, paceOf, ACTIVITY, PACES } from '../goals.js';
-import { draftFromProfile, heightCm, switchUnits } from './profile-form.js';
+import { draftFromProfile, heightCm, switchUnits, goalProblem, MIN_AGE } from './profile-form.js';
 import { once, Ring, RollNumber } from './common.js';
 import { Icon } from './icons.js';
 import { fmtInt, num, todayKey, addDays, parseKey, round, toDisplayWeight, fromDisplayWeight, wUnit, KCAL_PER_KG } from '../util.js';
@@ -13,35 +13,35 @@ const loadDraft = () => {
   try { return JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch { return null; }
 };
 
-const STEPS = ['welcome', 'basics', 'age', 'height', 'weight', 'lifts', 'activity', 'goal', 'plan'];
+const STEPS = ['welcome', 'basics', 'body', 'lifts', 'activity', 'goal', 'plan'];
 
 function Choice({ on, onClick, icon, title, sub }) {
   return html`<button type="button" class=${'ob-choice' + (on ? ' on' : '')} onClick=${onClick} aria-pressed=${on}>
-    ${icon && html`<span class="ob-choice-ico">${icon}</span>`}
+    ${icon && html`<span class="ob-choice-ico"><${Icon} n=${icon} size=${22} /></span>`}
     <span class="ob-choice-text"><b>${title}</b>${sub && html`<small>${sub}</small>`}</span>
     <span class="ob-check">${on && html`<${Icon} n="check" size=${16} />`}</span>
   </button>`;
 }
 
-function BigInput({ value, onInput, suffix, placeholder, autoFocus, onEnter }) {
+function BigInput({ value, onInput, suffix, placeholder, autoFocus, onEnter, label, two, name }) {
   const ref = useRef(null);
   useEffect(() => { if (autoFocus) setTimeout(() => ref.current?.focus(), 250); }, []);
-  return html`<label class="ob-big">
-    <input ref=${ref} class="num" inputmode="decimal" value=${value} placeholder=${placeholder} onInput=${e => onInput(e.currentTarget.value)}
-      enterkeyhint="next" onKeyDown=${e => { if (e.key === 'Enter' && onEnter) { e.preventDefault(); onEnter(); } }} />
-    <span>${suffix}</span>
-  </label>`;
+  return html`<input ref=${ref} class=${'num' + (two ? ' two' : '')} name=${name} inputmode="decimal" value=${value} placeholder=${placeholder} onInput=${e => onInput(e.currentTarget.value)}
+      aria-label=${label} enterkeyhint=${onEnter ? 'done' : 'next'} onKeyDown=${e => { if (e.key === 'Enter' && onEnter) { e.preventDefault(); onEnter(); } }} />
+    <span aria-hidden="true">${suffix}</span>`;
 }
 
 export function Onboarding() {
   const saved = loadDraft();
-  const [step, setStep] = useState(saved?.step || 0);
+  const [step, setStepS] = useState(saved?.step || 0);
+  const [err, setErr] = useState('');
+  const setStep = v => { setErr(''); setStepS(v); };
   const [d, setD] = useState(saved?.d || draftFromProfile(null, S.settings.units, null));
   useEffect(() => {
     try { localStorage.setItem(DRAFT, JSON.stringify({ step, d })); } catch {}
   }, [step, d]);
 
-  const set = patch => setD(x => ({ ...x, ...patch }));
+  const set = patch => { setErr(''); setD(x => ({ ...x, ...patch })); };
   const u = wUnit(d.units);
   const weightKg = fromDisplayWeight(num(d.weight) || 0, d.units);
   const goalKg = fromDisplayWeight(num(d.goal) || 0, d.units);
@@ -51,22 +51,23 @@ export function Onboarding() {
   // What each screen needs before Continue works.
   const problems = {
     basics: !d.sex && 'Choose one so the starting estimate is right',
-    age: !(age >= 14 && age <= 100) && 'Enter an age between 14 and 100',
-    height: !(cm >= 120 && cm <= 230) && 'Enter your height',
-    weight: !(weightKg >= 35 && weightKg <= 350) && 'Enter your current weight',
+    body: !(age > 0 && age <= 100) ? 'Enter your age'
+      : age < MIN_AGE ? 'Tally sets weight-loss targets, so it’s for adults 18 and over'
+      : !(cm >= 120 && cm <= 230) ? 'Enter your height'
+      : !(weightKg >= 35 && weightKg <= 350) ? 'Enter your current weight' : null,
     lifts: d.lifts == null && 'Choose one',
     activity: !d.activity && 'Pick the closest one',
-    goal: !(goalKg >= 35) ? 'Enter a goal weight'
-      : goalKg > weightKg + 0.1 ? 'Tally is built for losing fat: pick a goal at or below your current weight' : null,
+    goal: goalKg > weightKg + 0.1 ? 'Tally is built for losing fat: pick a goal at or below your current weight'
+      : goalProblem(goalKg, cm, weightKg, d.units),
   };
-  const name = STEPS[step];
+  // A saved draft opens at the first question that still needs an answer.
+  const need = STEPS.findIndex((s, i) => i < step && problems[s]);
+  const name = STEPS[Math.min(need < 0 ? step : need, STEPS.length - 1)];
   const next = () => {
-    const err = problems[name];
-    if (err) return toast(err);
-    if (S.ui.toast) { S.ui.toast = null; emit(); } // a stale validation hint shouldn't follow you to the next question
-    setStep(s => Math.min(STEPS.length - 1, s + 1));
+    if (problems[name]) return setErr(problems[name]);
+    setStep(Math.min(STEPS.length - 1, STEPS.indexOf(name) + 1));
   };
-  const back = () => setStep(s => Math.max(0, s - 1));
+  const back = () => setStep(Math.max(0, STEPS.indexOf(name) - 1));
 
   const profile = {
     sex: d.sex, birthYear: new Date().getFullYear() - (age || 30), heightCm: cm || 170,
@@ -98,9 +99,9 @@ export function Onboarding() {
       <h1>Tally</h1>
       <p class="ob-lead">Scan it, log it, and lose fat without losing muscle.</p>
       <div class="ob-features">
-        <div><span>📷</span><b>Log in seconds</b><small>Barcodes, search, voice or a photo</small></div>
-        <div><span>🎯</span><b>Targets that learn</b><small>Tuned weekly to your real results</small></div>
-        <div><span>🔒</span><b>Private</b><small>No account. It all stays on this phone</small></div>
+        <div><span><${Icon} n="scan" size=${24} /></span><b>Log in seconds</b><small>Scan it, search it, or just say it</small></div>
+        <div><span><${Icon} n="target" size=${24} /></span><b>Targets that learn</b><small>Tuned weekly to your real results</small></div>
+        <div><span><${Icon} n="lock" size=${24} /></span><b>Private</b><small>No account. It all stays on this phone</small></div>
       </div>
       <button class="btn primary block big" onClick=${() => setStep(1)}>Get started</button>
       <p class="ob-foot">About a minute. Nothing to sign up for.</p>
@@ -110,11 +111,11 @@ export function Onboarding() {
   const total = STEPS.length - 2;
   const head = html`<header class="ob-head">
     <button class="icon-btn" onClick=${back} aria-label="Back"><${Icon} n="left" /></button>
-    <div class="ob-progress" role="progressbar" aria-valuemin="1" aria-valuemax=${total + 1} aria-valuenow=${step}>
-      <span style=${{ width: `${(step / (total + 1)) * 100}%` }}></span></div>
+    <div class="ob-progress" role="progressbar" aria-valuemin="1" aria-valuemax=${total + 1} aria-valuenow=${STEPS.indexOf(name)}>
+      <span style=${{ width: `${(STEPS.indexOf(name) / (total + 1)) * 100}%` }}></span></div>
     <span class="icon-spacer"></span>
   </header>`;
-  const cta = (label = 'Continue') => html`<div class="ob-cta"><button class="btn primary block big" onClick=${next}>${label}</button></div>`;
+  const cta = (label = 'Continue') => html`<div class="ob-cta">${err && html`<p class="ob-err" role="alert">${err}</p>`}<button class="btn primary block big" onClick=${next}>${label}</button></div>`;
   const page = (title, sub, body, label) => html`<div class="ob" key=${name}>
     ${head}
     <div class="ob-body"><h1>${title}</h1>${sub && html`<p class="ob-sub">${sub}</p>`}${body}</div>
@@ -127,35 +128,36 @@ export function Onboarding() {
         ${['imperial', 'metric'].map(v => html`<button class=${d.units === v ? 'on' : ''} onClick=${() => setD(switchUnits(d, v))}>${v === 'imperial' ? 'lb · ft' : 'kg · cm'}</button>`)}
       </div>
       <div class="ob-choices">
-        <${Choice} on=${d.sex === 'male'} onClick=${() => set({ sex: 'male' })} icon="♂" title="Male" />
-        <${Choice} on=${d.sex === 'female'} onClick=${() => set({ sex: 'female' })} icon="♀" title="Female" />
+        <${Choice} on=${d.sex === 'male'} onClick=${() => set({ sex: 'male' })} title="Male" />
+        <${Choice} on=${d.sex === 'female'} onClick=${() => set({ sex: 'female' })} title="Female" />
       </div>`);
   }
-  if (name === 'age') return page('How old are you?', null, html`<${BigInput} value=${d.age} onInput=${v => set({ age: v })} suffix="years" placeholder="30" autoFocus onEnter=${next} />`);
-  if (name === 'height') {
-    return page('How tall are you?', null, d.units === 'imperial'
-      ? html`<div class="ob-pair"><${BigInput} value=${d.ft} onInput=${v => set({ ft: v })} suffix="ft" placeholder="5" autoFocus />
-          <${BigInput} value=${d.inch} onInput=${v => set({ inch: v })} suffix="in" placeholder="10" onEnter=${next} /></div>`
-      : html`<${BigInput} value=${d.cm} onInput=${v => set({ cm: v })} suffix="cm" placeholder="178" autoFocus onEnter=${next} />`);
+  if (name === 'body') {
+    return page('Age, height and weight', 'Today’s weight is fine, whatever the time. Tally watches the trend, not single days.', html`<div class="ob-fields">
+      <div class="ob-big"><em>Age</em><${BigInput} label="Age in years" value=${d.age} onInput=${v => set({ age: v })} suffix="years" placeholder="30" autoFocus=${!d.age} /></div>
+      <div class="ob-big"><em>Height</em>${d.units === 'imperial'
+        ? html`<${BigInput} two label="Height, feet" value=${d.ft} onInput=${v => set({ ft: v })} suffix="ft" placeholder="5" /><${BigInput} two label="Height, inches" value=${d.inch} onInput=${v => set({ inch: v })} suffix="in" placeholder="10" />`
+        : html`<${BigInput} label="Height in centimeters" value=${d.cm} onInput=${v => set({ cm: v })} suffix="cm" placeholder="178" />`}</div>
+      <div class="ob-big"><em>Weight</em><${BigInput} label=${`Weight in ${u}`} value=${d.weight} onInput=${v => set({ weight: v })} suffix=${u} placeholder=${d.units === 'imperial' ? '185' : '84'} onEnter=${next} /></div>
+    </div>`);
   }
-  if (name === 'weight') return page('What do you weigh today?', 'Morning weight, if you can. Tally watches the trend, not single days.', html`<${BigInput} value=${d.weight} onInput=${v => set({ weight: v })} suffix=${u} placeholder=${d.units === 'imperial' ? '185' : '84'} autoFocus onEnter=${next} />`);
   if (name === 'lifts') {
     return page('Do you lift weights?', 'Strength training changes your protein target.', html`<div class="ob-choices">
-      <${Choice} on=${d.lifts === true} onClick=${() => set({ lifts: true })} icon="🏋️" title="Yes, I lift"
+      <${Choice} on=${d.lifts === true} onClick=${() => set({ lifts: true })} icon="barbell" title="Yes, I lift"
         sub=${`Higher protein (${d.units === 'imperial' ? 'about 0.9 g per lb' : '2 g per kg'} of goal weight) to keep muscle while you lose fat`} />
-      <${Choice} on=${d.lifts === false} onClick=${() => set({ lifts: false })} icon="🚶" title="Not right now"
+      <${Choice} on=${d.lifts === false} onClick=${() => set({ lifts: false })} icon="heart" title="Not right now"
         sub="Protein still set to protect muscle. You can change this later" />
     </div>`);
   }
   if (name === 'activity') {
     return page('How active is a normal week?', 'Count your job and workouts. If you’re unsure, pick the lower one: the weekly check-in corrects it.', html`<div class="ob-choices">
-      ${ACTIVITY.map((a, i) => html`<${Choice} on=${d.activity === a.id} onClick=${() => set({ activity: a.id })} icon=${['🪑', '🚶', '🏃', '⚡'][i] || '•'} title=${a.label} sub=${a.sub} />`)}
+      ${ACTIVITY.map((a, i) => html`<${Choice} on=${d.activity === a.id} onClick=${() => set({ activity: a.id })} icon=${['home', 'sun', 'flame', 'bolt'][i]} title=${a.label} sub=${a.sub} />`)}
     </div>`);
   }
   if (name === 'goal') {
     const eta = goalKg > 0 ? etaFor(d.pace) : null;
     return page('Where are you headed?', 'A first milestone is fine. You can change it any time.', html`
-      <${BigInput} value=${d.goal} onInput=${v => set({ goal: v })} suffix=${`${u} goal`} placeholder=${d.units === 'imperial' ? '170' : '77'} />
+      <label class="ob-big"><${BigInput} label=${`Goal weight in ${u}`} value=${d.goal} onInput=${v => set({ goal: v })} suffix=${`${u} goal`} placeholder=${d.units === 'imperial' ? '170' : '77'} /></label>
       <div class="ob-choices">
         ${PACES.map(p => html`<${Choice} on=${d.pace === p.id} onClick=${() => set({ pace: p.id })} title=${p.label}
           sub=${`${round(toDisplayWeight((weightKg * p.pct) / 100, d.units), 1)} ${u} a week · ${p.sub}`} />`)}

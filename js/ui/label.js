@@ -108,7 +108,7 @@ export function LabelSheet({ food, barcode, meal, date, then = 'back', fromScan,
     else closeSheet({ saved: true });
   }
 
-  return html`<${Sheet} title=${food ? 'Correct from label' : 'Enter from label'}
+  return html`<${Sheet} className="log-panel" title=${food ? 'Correct from label' : 'Enter from label'}
       footer=${html`<button class="btn primary grow" onClick=${() => once(save)}>Save food</button>`}>
     ${hasAiKey() && html`<input ref=${cam} type="file" accept="image/*" capture="environment" hidden onChange=${pickPhoto} />
       <button class="btn block label-read" onClick=${() => cam.current.click()} disabled=${reading}>

@@ -7,7 +7,7 @@ import { S, saveMeta, entriesFor, sumN, logCounts } from './store.js';
 import { fetchCategoryProducts } from './sources.js';
 import { isLoggedDay } from './goals.js';
 import { cansIn, zeroDrinkLimit, fmtCans } from './drinks.js';
-import { todayKey, addDays, daysBetween, parseKey, fmtG, fmtInt, pct, ordinal, hash, mean } from './util.js';
+import { todayKey, addDays, daysBetween, parseKey, fmtG, fmtInt, pct, hash, mean } from './util.js';
 import { allCandidates, buildCtx, cardSentence } from './cards.js';
 
 const DV = { satFat: 20, sodium: 2300, addedSugar: 50, fiber: 28 };
@@ -83,14 +83,6 @@ const RULES = {
     lines: x => [
       `${fmtInt(x.kcal)} kcal with only ${fmtG(x.n.p)} g protein, and you've still got ${fmtInt(x.remP)} g of protein to go today.`,
       `Lots of calories, little protein (${fmtG(x.n.p)} g). Pairing it with something protein-heavy will keep you fuller.`,
-    ],
-  },
-  repeat: {
-    tone: 'info',
-    test: x => (x.week.c >= 3 && x.kcal >= 200 ? 1 + x.week.c / 5 : null),
-    lines: x => [
-      `This would be the ${ordinal(x.week.c + 1)} time this week — ${fmtInt(x.week.kcal)} kcal from it so far.`,
-      `You've had this ${x.week.c} times in the last 7 days (${fmtInt(x.week.kcal)} kcal in total).`,
     ],
   },
   protein: {
@@ -280,9 +272,9 @@ export function weeklyPatterns(start, end, { max = 3 } = {}) {
   }
   const weekend = days.filter(o => [0, 6].includes(parseKey(o.d).getDay()));
   const weekday = days.filter(o => ![0, 6].includes(parseKey(o.d).getDay()));
-  if (weekend.length && weekday.length) {
+  if (weekend.length >= 2 && weekday.length >= 4) { // one odd Saturday isn't a pattern
     const gap = mean(weekend.map(o => o.tot.kcal)) - mean(weekday.map(o => o.tot.kcal));
-    if (gap >= 250) out.push({ topic: 'calories', tone: 'warn', text: `Weekends ran about ${fmtInt(gap)} kcal higher than weekdays.` });
+    if (gap >= 250) out.push({ topic: 'calories', tone: 'warn', text: `Weekends ran about ${fmtInt(gap)} kcal higher than weekdays (${weekend.length} weekend days, ${weekday.length} weekdays).` });
   }
   if (total && fatKcal / total >= 0.4) {
     out.push({ topic: 'calories', tone: 'info', text: `${pct(fatKcal / total)} of your calories came from fat. Trimming fat is usually the easiest way to make room for more protein.` });

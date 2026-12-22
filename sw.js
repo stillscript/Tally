@@ -32,6 +32,9 @@ const SHELL = [
   './css/coach.css',
   './css/progress.css',
   './css/timing.css',
+  './js/entries.js', './js/orders.js', './js/ui/dineout.js', './js/usuals.js', './js/finish.js',
+  './js/ui/tally.js', './js/ui/quicklog.js', './js/ui/usuals.js', './js/ui/dayring.js', './js/ui/counter.js', './js/ui/finish.js',
+  './css/today.css', './css/log.css', './css/progress5.css',
 ];
 const CDN_HOSTS = ['cdn.jsdelivr.net', 'fastly.jsdelivr.net'];
 const CDN_PRELOAD = [

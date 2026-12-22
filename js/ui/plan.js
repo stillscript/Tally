@@ -1,6 +1,7 @@
 // "Your plan" card for Progress: estimated burn, current targets, the next check-in, and any plateau or break.
 import { html, useEffect } from '../preact.js';
 import { S, toast } from '../store.js';
+import { Sheet } from './common.js';
 import { checkInDue, daysToCheckIn, canCheckInEarly, plateauState, onBreak, endBreak, endExpiredBreak, paceOf, confidenceLabel } from '../goals.js';
 import { Icon } from './icons.js';
 import { openSheet } from './nav.js';
@@ -22,7 +23,7 @@ function CheckInRow() {
   </div>`;
 }
 
-export function PlanCard() {
+export function PlanSheet() {
   const p = S.profile;
   useEffect(() => { endExpiredBreak().catch(console.warn); }, []);
   const burn = useCountUp(p?.tdee ?? 0, Math.round((p?.tdee ?? 0) * 0.9));
@@ -41,11 +42,7 @@ export function PlanCard() {
     toast('Break ended. Back to your deficit');
   }
 
-  return html`<section class="card plan-card">
-    <header class="card-head">
-      <h2>Your plan</h2>
-      <button class="link" onClick=${() => openSheet('targets-info')}>How targets work</button>
-    </header>
+  return html`<${Sheet} title="Your plan">
 
     <div class="plan-burn">
       <span class="plan-big num">${fmtInt(burn)}<small>kcal/day</small></span>
@@ -75,5 +72,6 @@ export function PlanCard() {
     </button>`}
 
     <${CheckInRow} />
-  </section>`;
+    <button class="btn block ghost" onClick=${() => openSheet('targets-info')}><${Icon} n="info" size=${18} /> How targets work</button>
+  <//>`;
 }

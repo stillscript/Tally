@@ -22,27 +22,29 @@ import { SheetHost } from './ui/host.js';
 import { Icon } from './ui/icons.js';
 import { openSheet, setTab, reopen, discardParked } from './ui/nav.js';
 import { InstallScreen, shouldShowInstall } from './ui/install.js';
+import { Counter, installCounter } from './ui/counter.js';
+import { mealFor } from './entries.js';
 import { todayKey, mealForTime } from './util.js';
 
 function Toast() {
   const t = S.ui.toast;
-  if (!t) return null;
-  return html`<div class="toast" role="status" key=${t.id}>
+  // The live region stays in the page, so screen readers hear every message that lands in it.
+  return html`<div class="toast-live" role="status">${t && html`<div class="toast" key=${t.id}>
     <span>${t.msg}</span>
     ${t.action && html`<button class="toast-action" onClick=${() => { t.action.fn(); S.ui.toast = null; emit(); }}>${t.action.label}</button>`}
-  </div>`;
+  </div>`}</div>`;
 }
 
 // A floating glass tab bar. The selected tab's icon fills in.
-function TabBar() {
+function TabBar({ covered }) {
   const tab = S.ui.tab;
   const btn = (id, icon, label) => html`<button class=${'tab' + (tab === id ? ' on' : '')} onClick=${() => setTab(id)}
     aria-current=${tab === id ? 'page' : undefined}><${Icon} n=${icon} filled=${tab === id} /><span>${label}</span></button>`;
   const date = () => (tab === 'today' ? S.ui.date : todayKey());
-  return html`<nav class="tabbar" aria-label="Main">
+  return html`<nav class="tabbar" aria-label="Main" inert=${covered || undefined}>
     ${btn('today', 'today', 'Today')}
     ${btn('foods', 'foods', 'Foods')}
-    <button class="scan-fab" onClick=${() => openSheet('scanner', { meal: mealForTime(), date: date() })} aria-label="Scan a barcode">
+    <button class="scan-fab" onClick=${() => openSheet('scanner', { meal: mealFor(date()), date: date() })} aria-label="Scan a barcode">
       <${Icon} n="scan" size=${28} /></button>
     ${btn('progress', 'chart', 'Progress')}
     ${btn('settings', 'settings', 'Settings')}
@@ -50,7 +52,7 @@ function TabBar() {
 }
 
 // A closed AI result (photo estimate, restaurant lookup, conversation) waits here until resumed or discarded.
-const PARKED = { photo: 'Meal photo estimate', restaurant: 'Restaurant lookup', coach: 'Your AI conversation', label: 'Label reading', voice: 'Voice estimate', 'ai-entry': 'Meal recalculation' };
+const PARKED = { photo: 'Meal photo estimate', restaurant: 'Dine-out order', coach: 'Your AI conversation', label: 'Label reading', voice: 'Voice estimate', 'ai-entry': 'Meal recalculation' };
 function ParkedPill() {
   const s = (S.ui.parked || []).find(x => x.dirty === 'keep');
   if (!s || S.ui.sheets.length) return null;
@@ -110,15 +112,17 @@ function App() {
   if (!S.profile) return html`<main class="screen setup"><${Onboarding} /></main><${Toast} />`;
 
   const tab = S.ui.tab;
+  const behind = S.ui.sheets.length > 0 || S.ui.counter; // what's covered can't be reached by keyboard or VoiceOver
   return html`
-    <main class="screen">
+    <main class="screen" inert=${behind || undefined}>
       ${tab === 'today' && html`<${Today} />`}
       ${tab === 'progress' && html`<${Progress} />`}
       ${tab === 'settings' && html`<${Settings} />`}
       ${tab === 'foods' && html`<${Foods} />`}
     </main>
     <${ParkedPill} />
-    <${TabBar} />
+    ${!S.ui.counter && html`<${TabBar} covered=${S.ui.sheets.length > 0} />`}
+    ${S.ui.counter && html`<${Counter} />`}
     <${SheetHost} />
     <${Toast} />
   `;
@@ -127,6 +131,7 @@ function App() {
 installCelebrations();
 hooks.stampTime = ({ date, meal }) => defaultAt({ date, meal });
 installFold();
+installCounter();
 installKeyboard();
 init().then(async () => {
   installUpright();

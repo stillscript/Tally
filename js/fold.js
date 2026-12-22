@@ -34,11 +34,28 @@ export function applyFold() {
   dispatchEvent(new Event('tally:fold'));
 }
 
+// Opening the phone (from phone-size to unfolded) gets a small flourish: css/today.css, html.bloom. Purely decorative:
+// the new layout is already in place and usable. Never while typing or scanning, and not twice in quick succession.
+const isOpen = () => innerWidth >= 600 && innerHeight >= 500;
+let wasOpen = null, lastBloom = 0;
+function bloom() {
+  const open = isOpen();
+  const go = open && wasOpen === false && Date.now() - lastBloom > 10000
+    && !document.querySelector('.scanner') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
+  wasOpen = open;
+  if (!go) return;
+  lastBloom = Date.now();
+  const root = document.documentElement;
+  root.classList.add('bloom');
+  setTimeout(() => root.classList.remove('bloom'), 1100);
+}
+
 // Folding sends a burst of in-between sizes; act once things settle.
-const settle = () => { clearTimeout(timer); timer = setTimeout(applyFold, 150); };
+const settle = () => { clearTimeout(timer); timer = setTimeout(() => { applyFold(); bloom(); }, 150); };
 
 export function installFold() {
   applyFold();
+  wasOpen = isOpen();
   addEventListener('resize', settle);
   navigator.devicePosture?.addEventListener?.('change', settle);
 }

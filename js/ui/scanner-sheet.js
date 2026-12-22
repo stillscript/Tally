@@ -72,11 +72,11 @@ export function ScannerSheet({ meal = mealForTime(), date }) {
       <span class="scan-title">Scan barcode</span>
       ${hasTorch ? html`<button class=${'icon-btn on-dark' + (torch ? ' lit' : '')} onClick=${toggleTorch} aria-label="Flashlight" aria-pressed=${torch}><${Icon} n="flash" /></button>` : html`<span class="icon-spacer"></span>`}
     </div>
-    <div class=${'scan-box' + (status === 'scanning' ? ' live' : '')}><span class="scan-line"></span></div>
+    <div class=${'scan-box' + (status === 'scanning' ? ' live' : '')} hidden=${status === 'error'}><span class="scan-line"></span></div>
     <div class="scan-bottom">
       ${status === 'starting' && html`<p class="scan-hint">Starting camera…</p>`}
       ${status === 'scanning' && !typing && html`<p class="scan-hint">Line up the barcode inside the box</p>`}
-      ${status === 'error' && html`<p class="scan-error">${err}</p>`}
+      ${status === 'error' && html`<p class="scan-error">${err}</p><button class="btn on-dark" onClick=${() => replaceSheet('scanner', { meal, date })}><${Icon} n="refresh" /> Try again</button>`}
       ${typing
         ? html`<form class="scan-type" onSubmit=${submit}>
             <input class="input" inputmode="numeric" pattern="[0-9 ]*" placeholder="Type the barcode digits" autoFocus

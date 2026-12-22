@@ -7,6 +7,8 @@ import { QuickAddSheet } from './quickadd.js';
 import { LabelSheet } from './label.js';
 import { WeightSheet } from './weight.js';
 import { CheckInSheet, PlateauSheet } from './checkin.js';
+import { PlanSheet } from './plan.js';
+import { WeighInsSheet } from './progress.js';
 import { ProfileSheet, TargetsSheet, PreferencesSheet, FoodDataSheet, DataSheet } from './settings.js';
 import { AppearanceSheet } from './appearance.js';
 import { ZeroDrinksSheet } from './drinks.js';
@@ -17,6 +19,7 @@ import { VoiceSheet } from './voice.js';
 import { WhatsNewSheet } from './whatsnew.js';
 import { ScoreInfoSheet } from './week.js';
 import { TimeSheet } from './timing.js';
+import { DineOutSheet } from './dineout.js';
 
 const SHEETS = {
   food: FoodSheet,
@@ -27,6 +30,8 @@ const SHEETS = {
   weight: WeightSheet,
   checkin: CheckInSheet,
   plateau: PlateauSheet,
+  plan: PlanSheet,
+  'weigh-ins': WeighInsSheet,
   profile: ProfileSheet,
   targets: TargetsSheet,
   preferences: PreferencesSheet,
@@ -40,6 +45,7 @@ const SHEETS = {
   'ai-setup': AiSetupSheet,
   photo: PhotoSheet,
   restaurant: RestaurantSheet,
+  'dine-out': DineOutSheet,
   coach: CoachSheet,
   'ai-entry': AiEntrySheet,
   voice: VoiceSheet,

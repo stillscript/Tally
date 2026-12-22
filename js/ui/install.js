@@ -93,7 +93,7 @@ export function InstallScreen() {
       <${Icon} n="info" size=${18} />
       <p>Your log is saved on your phone, not online. Browsers can clear data from websites you haven’t opened in a while,
         but the Home Screen app keeps it. ${hasData
-          ? html`<b>You already have data here:</b> before switching, use Settings → Export backup, then Restore it in the Home Screen app.`
+          ? html`<b>You already have data here:</b> before switching, use Settings → Your data → Export backup, then Restore it in the Home Screen app.`
           : 'Add it first, then set up inside the Home Screen app.'}</p>
     </div>
 

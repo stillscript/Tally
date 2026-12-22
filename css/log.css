@@ -1,0 +1,101 @@
+/* Logging: the Log sheet (js/ui/add.js), the food page (js/ui/food.js), and touch and keyboard fixes shared by all
+   sheets. Tokens only. */
+
+/* ---------- Log sheet ---------- */
+.log-title { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font: inherit; color: inherit; white-space: nowrap; }
+.log-title .icon { color: var(--accent); }
+.log-title small { font-size: var(--fs-footnote); font-weight: 600; color: var(--text-2); }
+.log-pick { margin: 0 0 var(--sp-3); }
+.ways { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); margin: var(--sp-3) 0 var(--sp-4); }
+.ways button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; min-width: 0; padding: 0 2px; border-radius: var(--r-md);
+  background: var(--surface); box-shadow: var(--shadow-card); font-size: var(--fs-footnote); font-weight: 600; white-space: nowrap; transition: transform var(--d-press); }
+.ways button:active { transform: scale(.97); }
+.ways .icon { color: var(--accent); flex: none; }
+
+.show-all { display: block; width: 100%; min-height: 48px; color: var(--accent); font-size: var(--fs-subhead); font-weight: 600; text-align: center; }
+.group.first { margin-top: 0; }
+
+/* ---------- food page ---------- */
+.amount { flex-wrap: nowrap; }
+.qty-chips { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.qty-chips button { min-height: 48px; border-radius: var(--r-sm); background: var(--fill-3); font-size: var(--fs-callout); font-weight: 600; color: var(--text-2); }
+.qty-chips button.on, .unit-chips button.on { background: var(--accent-soft); color: var(--accent-strong); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.qty-unit { align-self: center; padding-left: 4px; color: var(--text-2); font-size: var(--fs-callout); }
+.unit-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-3) 0 0; }
+.unit-chips button { position: relative; min-height: 38px; padding: 0 14px; border-radius: var(--r-pill); background: var(--fill-3); color: var(--text-2); font-size: var(--fs-subhead); font-weight: 600; }
+.unit-chips button::before { content: ''; position: absolute; inset: -4px 0; }
+.unit-chips button.on { background: var(--accent-soft); color: var(--accent); }
+.food-meal { margin: var(--sp-4) 0 var(--sp-3); }
+.sheet .unit-select { margin-top: var(--sp-3); width: 100%; }
+.btn-sub { opacity: 1; }
+
+.day-detail .macros { display: grid; gap: var(--sp-3); margin: 0 0 var(--sp-5); }
+.day-detail .macro.kcal .bar-fill { background: var(--accent); }
+.day-detail .nutrient-list { gap: var(--sp-4); padding-top: var(--sp-4); }
+
+/* ---------- touch targets and readability everywhere ---------- */
+.icon-btn { min-width: 44px; min-height: 44px; }
+.icon-btn.small { min-width: 36px; min-height: 36px; position: relative; }
+.icon-btn.small::before { content: ''; position: absolute; inset: -4px; }
+.row-add { width: 44px; height: 44px; }
+.toast-action { display: grid; place-items: center; min-width: 52px; min-height: 44px; margin: -10px -8px -10px 0; }
+.ic-nudge-x { width: 44px; height: 44px; }
+.btn.small { position: relative; }
+.btn.small::before { content: ''; position: absolute; inset: -4px 0; }
+.tab span, .tabbar button span { font-size: 12px; }
+::placeholder { color: var(--text-3); opacity: 1; }
+.sheet h2:focus { outline: none; }
+
+/* ---------- the keyboard on phone-size screens: Save, Continue and messages stay above it ---------- */
+@media (max-width: 599.98px) {
+  html.kb-open .sheet-wrap { padding-bottom: var(--kb); }
+  html.kb-open .sheet { max-height: calc(var(--vh) - var(--kb) - var(--safe-top) - 8px); }
+  html.kb-open .sheet.full { height: calc(var(--vh) - var(--kb) - var(--safe-top) - 8px); }
+  html.kb-open .sheet-foot, html.kb-open .sheet footer { padding-bottom: var(--sp-3); }
+}
+html.kb-open .toast { bottom: calc(var(--kb) + 16px); }
+html.kb-open .ob-cta { bottom: var(--kb); padding-bottom: var(--sp-3); }
+
+/* ---------- setup ---------- */
+.ob-choice-ico, .ob-features span { color: var(--accent); }
+.ob-fields { display: grid; gap: var(--sp-3); }
+.ob-fields .ob-big { margin: 0; padding: var(--sp-4); justify-content: flex-start; }
+.ob-fields .ob-big > em { flex: 1; font-style: normal; font-size: var(--fs-headline); font-weight: 600; text-align: left; }
+.ob-fields .ob-big input { font-size: 34px; width: 3.4ch; }
+.ob-fields .ob-big input.two { width: 2ch; }
+.ob-err { margin: 0 0 var(--sp-2); text-align: center; color: var(--warn); font-size: var(--fs-subhead); font-weight: 600; }
+
+/* ---------- food data: getting a USDA key, step by step ---------- */
+.key-now { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); margin: 0 0 var(--sp-4); border-radius: var(--r-md); background: var(--fill-3); }
+.key-now .icon { color: var(--text-2); flex: none; }
+.key-now.ok { background: var(--accent-soft); }
+.key-now.ok .icon { color: var(--accent); }
+.key-now div { display: grid; }
+.key-now small { color: var(--text-2); font-size: var(--fs-footnote); }
+.key-steps { list-style: none; margin: 0 0 var(--sp-4); padding: 0; counter-reset: k; display: grid; }
+.key-steps li { position: relative; counter-increment: k; display: grid; gap: var(--sp-2); padding: 0 0 var(--sp-5) 44px; }
+.key-steps li::before { content: counter(k); position: absolute; left: 0; top: -2px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font: 700 15px var(--font-num); }
+.key-steps li:not(:last-child)::after { content: ''; position: absolute; left: 14.5px; top: 34px; bottom: 6px; width: 1px; background: var(--separator); }
+.key-steps b { font-size: var(--fs-headline); line-height: 1.35; }
+.key-steps p { margin: 0; font-size: var(--fs-subhead); color: var(--text-2); line-height: 1.4; }
+.key-steps .btn { justify-self: start; }
+.key-paste { display: flex; gap: var(--sp-2); }
+.key-paste .input { flex: 1; min-width: 0; }
+.fold-more { border-top: .5px solid var(--separator); }
+.fold-more summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; font-size: var(--fs-subhead); font-weight: 600; cursor: pointer; list-style: none; }
+.fold-more summary::-webkit-details-marker { display: none; }
+.fold-more summary::after { content: '+'; color: var(--accent); font-size: 20px; }
+.fold-more[open] summary::after { content: '–'; }
+
+/* ---------- the scanner lines up with the middle of the visible part ---------- */
+.scanner .scan-box, .scanner .scan-bottom { translate: calc((var(--side-l) - var(--side-r)) / 2) 0; }
+html.fold-book .scanner .scan-box, html.fold-book .scanner .scan-bottom { translate: calc((var(--seg-a) - var(--vw)) / 2) 0; }
+
+/* Unfolded upright: an open sheet covers the bar, so nothing peeks out from under it. */
+@media (min-width: 600px) and (max-width: 859.98px) and (min-height: 500px) {
+  .tabbar[inert] { opacity: 0; transition: opacity var(--d-fast); }
+}
+
+.ic-nudge-go { min-height: 44px; }
+.seg.small button, .stepper button { position: relative; }
+.seg.small button::before { content: ''; position: absolute; inset: -5px 0; }

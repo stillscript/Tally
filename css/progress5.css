@@ -1,0 +1,64 @@
+.weighins.weighins .e-nums { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+/* Progress (js/ui/progress.js, finish.js, week.js) and the weekly check-in's summary. Tokens only. */
+.finish { margin: 0 0 var(--sp-4); padding: var(--sp-2) var(--sp-1) var(--sp-3); }
+.fin-status { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 12px; border-radius: var(--r-pill); font-size: var(--fs-footnote); font-weight: 650; background: var(--fill-2); color: var(--text); }
+.fin-status.good { background: var(--good-soft); color: var(--good); }
+.fin-status.warn { background: var(--warn-soft); color: var(--warn); }
+.fin-date { margin: var(--sp-3) 0 2px; font-family: var(--font-num); font-size: 34px; font-weight: 750; letter-spacing: -.025em; line-height: 1.1; text-wrap: balance; }
+.fin-sub { margin: 0; color: var(--text-2); font-size: var(--fs-callout); line-height: 1.4; }
+.fin-sub b { color: var(--text); }
+.fin-sub b.good { color: var(--accent); }
+.fin-bar { margin: var(--sp-5) 0 var(--sp-3); }
+.fin-track { position: relative; display: block; height: 8px; border-radius: var(--r-pill); background: var(--fill-2); }
+.fin-track i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--accent); transition: width var(--d-data) var(--ease-out); }
+.fin-track s { position: absolute; top: 2px; width: 2px; height: 4px; margin-left: -1px; border-radius: 1px; background: var(--text-3); }
+.fin-track s.on { background: var(--accent-ink); opacity: .6; }
+.fin-track em { position: absolute; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--bg); }
+.fin-ends { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; margin-top: var(--sp-3); font-size: var(--fs-footnote); color: var(--text-2); }
+.fin-ends b { font-size: var(--fs-headline); color: var(--text); }
+.fin-ends span:last-child { text-align: right; }
+.fin-next { display: flex; align-items: center; gap: 8px; margin: 0 0 var(--sp-3); font-size: var(--fs-subhead); color: var(--text-2); }
+.fin-next b { color: var(--text); }
+.fin-next .icon { color: var(--accent); }
+.fin-foot { margin: 0; font-size: var(--fs-footnote); color: var(--text-2); }
+
+.tally-rows { display: grid; margin: var(--sp-2) 0; }
+.tally-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 36px; align-items: center; gap: var(--sp-3); min-height: 44px; text-align: left; font-size: var(--fs-subhead); border-top: .5px solid var(--separator); }
+.tally-row .tally-marks { color: var(--accent); }
+.tally-row b { text-align: right; color: var(--text-2); font-weight: 600; }
+.week-avg { margin: var(--sp-2) 0; font-size: var(--fs-subhead); color: var(--text-2); line-height: 1.45; }
+.week-avg b { color: var(--text); }
+.lg-under, .lg-over { width: 9px; height: 9px; border-radius: 3px; }
+.lg-under { background: var(--info); opacity: .7; }
+.lg-over { background: var(--over); }
+.strip-legend { flex-wrap: wrap; }
+.insights.short .ic-card:nth-of-type(n + 3) { display: none; }
+.insights { margin-bottom: var(--sp-4); }
+.wi-more { width: 100%; }
+.insights .wi-more { border-top: 0; }
+.progress .menu-group { margin-bottom: var(--sp-4); }
+.ck-ahead { stroke: var(--ck-c); stroke-width: 2; stroke-dasharray: 5 6; stroke-linecap: round; opacity: .55; }
+.stat-num, .kcal-big, .e-nums, .score-num, .trio b { font-family: var(--font-num); }
+
+.ci-head { margin: 0 0 var(--sp-5); }
+.ci-kicker, .tm-basis { color: var(--text-2); }
+.ci-new { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: var(--sp-2) 0; font-size: 42px; font-weight: 750; letter-spacing: -.03em; line-height: 1.05; }
+.ci-new s { font-size: 26px; font-weight: 600; color: var(--text-3); text-decoration: none; }
+.ci-new .icon { color: var(--text-3); }
+.ci-new small { align-self: flex-end; padding-bottom: 5px; font: 600 var(--fs-subhead) var(--font); letter-spacing: 0; color: var(--text-2); }
+.ci-reason { margin: 0 0 var(--sp-4); font-size: var(--fs-callout); line-height: 1.45; }
+.ci-macros { display: grid; grid-template-columns: repeat(3, 1fr); }
+.ci-macros span { display: grid; gap: 1px; padding-left: var(--sp-3); border-left: 3px solid var(--mc); }
+.ci-macros .protein { --mc: var(--protein); }
+.ci-macros .carbs { --mc: var(--carbs); }
+.ci-macros .fat { --mc: var(--fat); }
+.ci-macros small, .ci-macros em { font-size: var(--fs-footnote); font-style: normal; color: var(--text-2); }
+.ci-macros b { font-size: var(--fs-title3); }
+.ci-list { margin: var(--sp-4) 0 0; }
+.ci-list div { display: flex; justify-content: space-between; align-items: center; min-height: 44px; border-top: .5px solid var(--separator); font-size: var(--fs-subhead); }
+.ci-list dt { color: var(--text-2); }
+.ci-list dd { margin: 0; font-weight: 650; }
+.ci-list small { font-size: var(--fs-footnote); font-weight: 500; color: var(--text-2); }
+.ci-week { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--sp-3); margin: var(--sp-5) 0 var(--sp-2); font-size: var(--fs-subhead); color: var(--text-2); }
+.ci-week .tally-marks { color: var(--accent); }
+.ci-week b { color: var(--text); }

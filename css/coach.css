@@ -62,6 +62,7 @@
 .ci-bar.unlogged, .ci-bar.early { fill: var(--fill-2); }
 .ci-bar.fasted { fill: var(--info); }
 .ci-bar.sel { fill: var(--accent-strong); }
+.ci-bars:has(.sel) .ci-bar:not(.sel) { opacity: .4; }
 .ci-bar.partial.sel, .ci-bar.early.sel { fill: var(--text-3); }
 .ci-dot { fill: var(--info); }
 .ci-dot.partial, .ci-dot.early { fill: var(--fill-1); }
@@ -78,6 +79,9 @@
 .ci-lg { display: inline-block; width: 8px; height: 12px; border-radius: var(--r-pill); }
 .ci-lg.used { background: var(--accent); }
 .ci-lg.partial { background: var(--fill-1); }
+:root[data-scheme="dark"] .ci-lg.partial { background: #5a6370; }
+:root[data-scheme="dark"] .ci-bar.partial { fill: #5a6370; }
+:root[data-scheme="dark"] .ci-bar.partial.sel { fill: var(--text-3); }
 .ci-lg.burn { width: 14px; height: 0; border-radius: 0; border-top: 2.5px dashed var(--warn); }
 .ci-lg.target { width: 14px; height: 0; border-radius: 0; border-top: 1px dashed var(--text-2); }
 

@@ -259,7 +259,9 @@ function Ghost() {
   </svg>`;
 }
 
-export function WhenYouEatCard() {
+// `compact` (Progress) shows the window and the hours; Details opens the rest.
+export function WhenYouEatCard({ compact } = {}) {
+  const [open, setOpen] = useState(!compact);
   const st = useMemo(() => timingStats(), [S.entries, S.weights, S.profile, S.meta?.dayStatus]);
   const [view, setView] = useState('all');
 
@@ -275,8 +277,6 @@ export function WhenYouEatCard() {
     </section>`;
   }
 
-  const cards = timingCards({ stats: st });
-  const key = cards.find(c => c.kind !== 'range') || cards[0];
   const w = st.window;
   const split = st.bins.nWeekend >= 2 && st.bins.nWeekday >= 3;
   const bins = st.bins[split ? view : 'all'];
@@ -298,21 +298,17 @@ export function WhenYouEatCard() {
       </div>
     </div>
 
-    <${WindowStrip} days=${st.strip} />
-    <div class="tm-legend"><span><i class="tm-lg today"></i>today</span><span><i class="tm-lg"></i>last ${st.lookback} days</span></div>
+    ${open && html`<${WindowStrip} days=${st.strip} />
+    <div class="tm-legend"><span><i class="tm-lg today"></i>today</span><span><i class="tm-lg"></i>last ${st.lookback} days</span></div>`}
 
     <div class="tm-sub-head">
       <span class="field-label">Calories by time of day</span>
-      ${split && html`<${Seg} small label="Days" value=${view} onChange=${setView}
+      ${open && split && html`<${Seg} small label="Days" value=${view} onChange=${setView}
         options=${[{ value: 'all', label: 'All' }, { value: 'weekday', label: 'Weekdays' }, { value: 'weekend', label: 'Weekends' }]} />`}
     </div>
     <${HourBars} bins=${bins} />
 
-    <${MealTimes} slots=${st.slots} days=${st.days} />
-
-    ${key && html`<div class=${'tm-insight ' + key.tone}>
-      <${Icon} n=${key.tone === 'good' ? 'spark' : key.tone === 'warn' ? 'alert' : 'bulb'} size=${18} />
-      <p><b>${key.title}.</b> ${key.sub} <span class="tm-basis">${key.basis}</span></p>
-    </div>`}
+    ${open && html`<${MealTimes} slots=${st.slots} days=${st.days} />`}
+    ${compact && html`<button class="wi-more" onClick=${() => setOpen(!open)} aria-expanded=${open}>${open ? 'Less' : 'Details'} <${Icon} n=${open ? 'up' : 'down'} size=${16} /></button>`}
   </section>`;
 }
