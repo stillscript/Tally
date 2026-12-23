@@ -54,7 +54,8 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== VERSION) await caches.delete(k);
+    // Other apps share this address, and so its caches: only ever delete Tally's own.
+    for (const k of await caches.keys()) if (k.startsWith('tally-') && k !== VERSION) await caches.delete(k);
     await self.clients.claim();
   })());
 });
