@@ -940,6 +940,7 @@ main.screen > * { animation: tabIn .18s ease-out; }
 
 /* ---------- Foods tab ---------- */
 .foods > .seg { margin: 0 0 var(--sp-3); }
+.lib-paste { margin: 0 0 var(--sp-3); }
 .lib-search { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 var(--sp-4); margin: 0 0 var(--sp-3);
   border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-card); color: var(--text-3); }
 .lib-search input { flex: 1; border: 0; background: transparent; font-size: var(--fs-callout); color: var(--text); min-height: 44px; outline: none; }
