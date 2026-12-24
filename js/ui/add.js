@@ -7,13 +7,14 @@ import { usualCombo, mealsFor } from '../usuals.js';
 import { mealFor } from '../entries.js';
 import { preview, rankForMeal, quickLog } from './quicklog.js';
 import { logUsual } from './usuals.js';
-import { Sheet, MealPicker, Note, FoodTile } from './common.js';
+import { Sheet, MealPicker, Note, FoodTile, once } from './common.js';
 import { nameParts } from '../foodicon.js';
 import { Icon } from './icons.js';
 import { openSheet, replaceSheet, goTo, closeAllSheets } from './nav.js';
 import { openAi } from './ai.js';
 import { openDineOut } from './dineout.js';
 import { logSavedMeal } from './meals.js';
+import { pasteCooked } from './cooked.js';
 import { fmtInt, fmtG, mealLabel, prettyDate } from '../util.js';
 
 export function FoodRow({ food, onOpen, onQuick, sub, added, noBrand }) {
@@ -167,7 +168,8 @@ export function AddSheet({ meal: m0, date: d0 }) {
   const combo = list.combo && { items: list.combo.foods.map(f => ({ ...f, n: preview(f).n })), id: 'combo', name: 'Your usual' };
   const shown = list.picks.length + (combo ? 1 : 0) + (list.meal ? 1 : 0);
   const open = all || list.more <= 1;
-  const newFood = html`<button class="row search-go" onClick=${() => openSheet('label', { meal, date, then: 'food' })}><${Icon} n="label" size=${18} /><span>New food: type it in or read a label</span></button>`;
+  const newFood = html`<button class="row search-go" onClick=${() => openSheet('label', { meal, date, then: 'food' })}><${Icon} n="label" size=${18} /><span>New food: type it in or read a label</span></button>
+    <button class="row search-go" onClick=${() => once(pasteCooked, { meal, date, fromLog: true })}><${Icon} n="plus" size=${18} /><span>Paste cooked meal from By Heart</span></button>`;
 
   return html`<${Sheet} title=${`Log ${mealLabel(meal).toLowerCase()}${day && ` · ${day}`}`} full className="add-sheet log-panel" footer=${footer}
     head=${html`<button class="log-title" onClick=${() => setPicking(!picking)} aria-expanded=${picking} aria-label=${`Logging to ${mealLabel(meal)}. Change meal`}>

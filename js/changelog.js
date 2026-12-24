@@ -2,6 +2,13 @@
 // and bump the number in version.js to match.
 export const CHANGELOG = [
   {
+    version: '5.2', date: '2026-12-23',
+    items: [
+      'Paste cooked meal: cook something in By Heart, tap Send to Tally there, then tap this button in Foods or at the end of the Log screen. The meal is saved with its real numbers, and every portion after that is one tap. Cooking it again updates the food and leaves past days alone.',
+      'Updating Tally no longer clears the offline files of other apps at the same address.',
+    ],
+  },
+  {
     version: '5.1', date: '2026-12-21',
     items: [
       'Dine out is now the first button when you log. It opens on the orders you’ve had before and the places you go: tap + to log one again, with no lookup and no AI cost. Open an order to leave something off or change a portion first.',

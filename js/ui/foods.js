@@ -4,7 +4,8 @@ import { html, useState, useMemo } from '../preact.js';
 import { S, recentFoods, logCounts, deleteFood, upsertFood, setFoodHidden, deleteMealTemplate, toast } from '../store.js';
 import { nutrientsFor, defaultAmount, findUnit, amountText } from '../sources.js';
 import { tokens } from '../search.js';
-import { FoodTile, Seg } from './common.js';
+import { FoodTile, Seg, once } from './common.js';
+import { pasteCooked } from './cooked.js';
 import { Icon } from './icons.js';
 import { openSheet } from './nav.js';
 import { nameParts } from '../foodicon.js';
@@ -79,6 +80,7 @@ export function Foods() {
       <${Icon} n="search" size=${19} />
       <input type="search" value=${q} placeholder="Filter your foods" onInput=${e => setQ(e.currentTarget.value)} aria-label="Filter your foods" />
     </label>
+    <button class="btn block lib-paste" onClick=${() => once(pasteCooked)}>Paste cooked meal</button>
     <${Seg} label="Show" value=${view} onChange=${pick} options=${VIEWS} />
 
     ${view === 'recent' && html`<section class="card lib">

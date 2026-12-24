@@ -25,7 +25,7 @@ const SHELL = [
   './js/timing.js',
   './js/ui/cards.js',
   './js/ui/daystatus.js',
-  './js/ui/foods.js',
+  './js/ui/foods.js', './js/cooked.js', './js/ui/cooked.js',
   './js/ui/plan.js',
   './js/ui/timing.js',
   './css/cards.css',
